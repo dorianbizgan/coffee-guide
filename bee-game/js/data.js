@@ -4,48 +4,58 @@ const DATA = {};
 /* What a tile is good and bad for. fill = hive speed, value = honey price, speed = machine speed, range = arm reach.
    g = [ground, side] colours per season (spring, summer, fall, winter) or one pair for all. deco = what grows there. */
 DATA.biomes = {
-  meadow:  { name: 'Meadow', honey: 'Wildflower honey', fill: 1, value: 1, g: [['#86c257', '#b98a52'], ['#6bb04a', '#a87a45'], ['#cfa245', '#a87a45'], ['#eef4fa', '#b9a48e']], deco: 'flower', pro: 'Easy ground', con: 'Nothing special' },
-  bloom:   { name: 'Lavender hills', honey: 'Lavender honey', fill: .9, value: 1.6, g: [['#a48bd8', '#8a6a4e'], ['#9674d4', '#7d5f45'], ['#b493bd', '#8a6a4e'], ['#e6e2f4', '#a08c84']], deco: 'lavender', pro: 'Honey worth 60% more', con: 'Hives 10% slower' },
-  maple:   { name: 'Maple woods', honey: 'Goldenrod honey', fill: .75, value: 2, g: [['#c48a3e', '#8a5a34'], ['#c9833a', '#8a5a34'], ['#d9702a', '#8a4a2a'], ['#e9d9cc', '#8a6a54']], deco: 'maple', home: 2, pro: 'Honey worth double, and doubles again in fall', con: 'Hives 25% slower' },
-  forest:  { name: 'Pine forest', honey: 'Honeydew honey', fill: 1.2, value: 1.1, g: [['#4f9a58', '#7a5a3e'], ['#3f8a4c', '#7a5a3e'], ['#6f8a44', '#7a5a3e'], ['#dfeaf0', '#8a7868']], deco: 'pine', pro: 'Hives 20% faster', con: 'Machines 15% slower', speed: .85 },
-  snow:    { name: 'Tundra', honey: 'Winter heather honey', fill: .5, value: 1.8, speed: 1.35, g: [['#f4f8fd', '#b7cfe4']], deco: 'snowpine', pro: 'Cold runs machines 35% faster, honey worth 80% more', con: 'Hives half as fast' },
-  desert:  { name: 'Desert', honey: 'Cactus honey', fill: .6, value: 1.5, speed: 1.2, g: [['#ecc77e', '#cf9750']], deco: 'cactus', pro: 'Solar power: machines 20% faster, honey worth 50% more', con: 'Hives 40% slower' },
-  swamp:   { name: 'Swamp', honey: 'Tupelo honey', fill: 1.6, value: .75, g: [['#6f8f5a', '#5a5340'], ['#5f8450', '#5a5340'], ['#8a8448', '#5a5340'], ['#c4cfc4', '#6a6354']], deco: 'reed', pro: 'Hives 60% faster', con: 'Honey worth 25% less' },
-  rock:    { name: 'Mountain', honey: '', nohive: 1, range: 1, value: 1, g: [['#a59fae', '#7f788a']], deco: 'rock', pro: 'High ground: arms reach 1 tile further', con: 'No hives' },
-  ocean:   { name: 'Offshore', honey: 'Seaweed honey', nohive: 1, water: 1, speed: 1, sell: 1.5, g: [['#3d9fd6', '#2a7fb8']], deco: '', pro: 'Sales docks earn 50% more. Tax reasons', con: 'Needs Offshore accounts to build on. No hives' },
-  dust:    { name: 'Moon dust', honey: 'Lunar honey', fill: .9, value: 1, range: 1, g: [['#d3d0da', '#a7a3b2']], deco: 'moonrock', pro: 'Low gravity: arms reach 1 tile further', con: 'Hives 10% slower' },
-  mare:    { name: 'Sea of Liquidity', honey: 'Basalt honey', fill: .7, value: 1.6, speed: 1.3, g: [['#8f8ca0', '#6f6c82']], deco: 'moonrock', pro: 'Machines 30% faster, honey worth 60% more', con: 'Hives 30% slower' },
-  cheese:  { name: 'Cheese flats', honey: 'Truffle honey', fill: 1.4, value: 1.5, g: [['#ffd766', '#e0a83a']], deco: 'cheese', pro: 'Hives 40% faster, honey worth 50% more', con: 'Rare, and people will ask questions' },
-  rust:    { name: 'Rust dunes', honey: 'Iron honey', fill: .8, value: 1.1, speed: 1.1, g: [['#d9713f', '#a8482a']], deco: 'marsrock', pro: 'Machines 10% faster', con: 'Hives 20% slower' },
-  canyon:  { name: 'Canyon', honey: '', nohive: 1, range: 1, speed: 1.25, value: 1, g: [['#a8482a', '#7a2f1c']], deco: 'mesa', pro: 'Arms reach further, machines 25% faster', con: 'No hives' },
-  polar:   { name: 'Dry ice', honey: 'Sparkling honey', fill: .6, value: 2.4, speed: 1.3, g: [['#f6e6e0', '#d9b8ac']], deco: 'ice', pro: 'Honey worth 2.4x, machines 30% faster', con: 'Hives 40% slower' },
-  oasis:   { name: 'Terraformed oasis', honey: 'Rust blossom honey', fill: 1.7, value: 1.4, g: [['#6fc08a', '#4a8a68']], deco: 'alien', pro: 'Hives 70% faster, honey worth 40% more', con: 'Rare' },
-  gold:    { name: 'Gilded clouds', honey: 'Ringside honey', fill: 1, value: 1.1, g: [['#f2c66a', '#cf9340']], deco: 'crystal', pro: 'Somehow solid', con: 'Do not look down' },
-  storm:   { name: 'Storm belt', honey: 'Static honey', fill: 1.8, value: .8, speed: .8, g: [['#c98a6a', '#9a5f4a']], deco: 'ice', pro: 'Hives 80% faster', con: 'Machines 20% slower, honey 20% cheaper' },
-  prism:   { name: 'Prism fields', honey: 'Starlight honey', fill: .8, value: 2.6, range: 1, g: [['#d99ae8', '#9a5fc0']], deco: 'crystal', pro: 'Honey worth 2.6x, arms reach further', con: 'Hives 20% slower' },
+  meadow:  { name: 'Meadow', honey: 'Wildflower honey', fill: 1, value: 1, g: [['#86c257', '#b98a52'], ['#6bb04a', '#a87a45'], ['#cfa245', '#a87a45'], ['#eef4fa', '#b9a48e']], deco: 'flower', pro: 'Easy ground', con: '' },
+  bloom:   { name: 'Lavender hills', honey: 'Lavender honey', fill: .9, value: 1.6, g: [['#a48bd8', '#8a6a4e'], ['#9674d4', '#7d5f45'], ['#b493bd', '#8a6a4e'], ['#e6e2f4', '#a08c84']], deco: 'lavender', pro: 'Honey +60%', con: 'hives −10%' },
+  maple:   { name: 'Maple woods', honey: 'Goldenrod honey', fill: .75, value: 2, g: [['#c48a3e', '#8a5a34'], ['#c9833a', '#8a5a34'], ['#d9702a', '#8a4a2a'], ['#e9d9cc', '#8a6a54']], deco: 'maple', home: 2, pro: 'Honey ×2, ×4 in fall', con: 'hives −25%' },
+  forest:  { name: 'Pine forest', honey: 'Honeydew honey', fill: 1.2, value: 1.1, g: [['#4f9a58', '#7a5a3e'], ['#3f8a4c', '#7a5a3e'], ['#6f8a44', '#7a5a3e'], ['#dfeaf0', '#8a7868']], deco: 'pine', pro: 'Hives +20%', con: 'machines −15%', speed: .85 },
+  snow:    { name: 'Tundra', honey: 'Winter heather honey', fill: .5, value: 1.8, speed: 1.35, g: [['#f4f8fd', '#b7cfe4']], deco: 'snowpine', pro: 'Honey +80%, machines +35%', con: 'hives −50%' },
+  desert:  { name: 'Desert', honey: 'Cactus honey', fill: .6, value: 1.5, speed: 1.2, g: [['#ecc77e', '#cf9750']], deco: 'cactus', sun: 2, pro: 'Honey +50%, machines +20%, solar ×2', con: 'hives −40%' },
+  swamp:   { name: 'Swamp', honey: 'Tupelo honey', fill: 1.6, value: .75, g: [['#6f8f5a', '#5a5340'], ['#5f8450', '#5a5340'], ['#8a8448', '#5a5340'], ['#c4cfc4', '#6a6354']], deco: 'reed', pro: 'Hives +60%', con: 'honey −25%' },
+  rock:    { name: 'Mountain', honey: '', nohive: 1, range: 1, value: 1, g: [['#a59fae', '#7f788a']], deco: 'rock', pro: 'Arms reach +1', con: 'no hives' },
+  ocean:   { name: 'Offshore', honey: 'Seaweed honey', nohive: 1, water: 1, speed: 1, sell: 1.5, g: [['#3d9fd6', '#2a7fb8']], deco: '', pro: 'Docks earn +50%. Tax reasons', con: 'needs Offshore accounts, no hives' },
+  dust:    { name: 'Moon dust', honey: 'Lunar honey', fill: .9, value: 1, range: 1, g: [['#d3d0da', '#a7a3b2']], deco: 'moonrock', sun: 1.5, pro: 'Arms reach +1, solar ×1.5', con: 'hives −10%' },
+  mare:    { ice: 2, name: 'Sea of Liquidity', honey: 'Basalt honey', fill: .7, value: 1.6, speed: 1.3, g: [['#8f8ca0', '#6f6c82']], deco: 'moonrock', pro: 'Honey +60%, machines +30%, ice ×2', con: 'hives −30%' },
+  cheese:  { name: 'Cheese flats', honey: 'Truffle honey', fill: 1.4, value: 1.5, g: [['#ffd766', '#e0a83a']], deco: 'cheese', pro: 'Hives +40%, honey +50%', con: 'raises questions' },
+  rust:    { name: 'Rust dunes', honey: 'Iron honey', fill: .8, value: 1.1, speed: 1.1, g: [['#d9713f', '#a8482a']], deco: 'marsrock', pro: 'Machines +10%', con: 'hives −20%' },
+  canyon:  { name: 'Canyon', honey: '', nohive: 1, range: 1, speed: 1.25, value: 1, g: [['#a8482a', '#7a2f1c']], deco: 'mesa', pro: 'Arms reach +1, machines +25%', con: 'no hives' },
+  polar:   { ice: 3, name: 'Dry ice', honey: 'Sparkling honey', fill: .6, value: 2.4, speed: 1.3, g: [['#f6e6e0', '#d9b8ac']], deco: 'ice', pro: 'Honey ×2.4, machines +30%, ice ×3', con: 'hives −40%' },
+  oasis:   { name: 'Oasis', honey: 'Rust blossom honey', fill: 1.7, value: 1.4, g: [['#6fc08a', '#4a8a68']], deco: 'alien', pro: 'Hives +70%, honey +40%', con: 'rare' },
+  gold:    { name: 'Gilded clouds', honey: 'Ringside honey', fill: 1, value: 1.1, g: [['#f2c66a', '#cf9340']], deco: 'crystal', pro: 'Somehow solid', con: 'do not look down' },
+  storm:   { ice: 2, name: 'Storm belt', honey: 'Static honey', fill: 1.8, value: .8, speed: .8, g: [['#c98a6a', '#9a5f4a']], deco: 'ice', pro: 'Hives +80%, ice ×2', con: 'machines −20%, honey −20%' },
+  prism:   { name: 'Prism fields', honey: 'Starlight honey', fill: .8, value: 2.6, range: 1, g: [['#d99ae8', '#9a5fc0']], deco: 'crystal', pro: 'Honey ×2.6, arms reach +1', con: 'hives −20%' },
 };
+/* What terraforming turns any tile into: hives fill at least this fast, honey is worth this much more. */
+DATA.GREEN = { fill: 1.8, value: 1.25, pro: 'Hives +80%, honey +25%', g: ['#6db653', '#8a6a4e'] };
 /* Planets. v = value of one frame, open = price of the rocket, plot = first plot price and growth. */
 DATA.planets = [
   { id: 'home', name: 'Planet Bee', n: 16, plots: 3, seed: 11, home: 'meadow', v: 5, open: 0, seasons: 1, sky: ['#6fc0ee', '#d8f0fb'], air: '#8fd3ff', pos: [0, 0, 0],
-    blurb: 'Ninety-two plots. You own one. That feels low.', tone: ['#ffb300', '#d96a00', '#ffe08a'], wax: '#ffe9ae', wall: '#2f8f86',
+    blurb: 'Ninety-two plots. You own one.', tone: ['#ffb300', '#d96a00', '#ffe08a'], wax: '#ffe9ae', wall: '#2f8f86',
     climate(e, t, m, lat, d) { if (e < .43) return ['ocean', 0]; const h = 1 + Math.floor((e - .43) * 11 + d * .6); if (e > .63) return [t < .22 ? 'snow' : 'rock', Math.min(6, h + 2)]; if (t < .2) return ['snow', h]; if (t < .36) return [m > .5 ? 'forest' : 'maple', h]; if (t > .82 && m < .52) return ['desert', h]; if (m > .60) return [e < .5 ? 'swamp' : 'forest', h]; if (m > .55) return ['maple', h]; if (m < .40) return ['bloom', h]; return ['meadow', h]; } },
-  { id: 'moon', name: 'The Honeymoon', n: 8, plots: 2, seed: 23, home: 'dust', v: 260, open: 4e6, space: 1, sky: ['#17153a', '#3a3568'], air: '#b8b4e8', pos: [88, -48, 40],
+  { id: 'moon', name: 'The Honeymoon', n: 8, plots: 2, seed: 23, home: 'dust', v: 260, open: 4e6, space: 1, tree: 0, sky: ['#17153a', '#3a3568'], air: '#b8b4e8', pos: [88, -48, 40],
     blurb: 'Low gravity, high margins. Helmets on.', tone: ['#ffe27a', '#c79a2c', '#ffffff'], wax: '#e6e6ee', wall: '#4b3f78',
     climate(e, t, m, lat, d) { if (m > .62) return ['cheese', 1 + (d > .5)]; if (e < .46) return ['mare', 0]; return [e > .64 ? 'rock' : 'dust', 1 + Math.floor((e - .46) * 13)]; } },
-  { id: 'mars', name: 'The Red Plan-Bee', n: 11, plots: 2, seed: 37, home: 'rust', v: 14000, open: 3e9, space: 1, sky: ['#a85a4a', '#ffc79a'], air: '#ffb08a', pos: [185, -22, 10],
+  { id: 'mars', name: 'The Red Plan-Bee', n: 11, plots: 2, seed: 37, home: 'rust', v: 14000, open: 3e9, space: 1, tree: 1, sky: ['#a85a4a', '#ffc79a'], air: '#ffb08a', pos: [185, -22, 10],
     blurb: 'Plan A was Planet Bee.', tone: ['#ff7a3c', '#a82a14', '#ffd0a0'], wax: '#ffd9c2', wall: '#8a3a4a',
     climate(e, t, m, lat, d) { if (lat > .8) return ['polar', 1 + Math.floor(e * 4)]; if (m > .61) return ['oasis', 1]; if (e > .57) return ['canyon', 2 + Math.floor((e - .57) * 26)]; return ['rust', 1 + Math.floor(e * 3 + d * .5) - 1]; } },
-  { id: 'saturn', name: 'Saturnectar', n: 13, plots: 2, seed: 51, home: 'gold', v: 8e5, open: 4e12, space: 1, ring: 1, sky: ['#5a2f78', '#ffb98a'], air: '#ffd29a', pos: [298, 34, -30],
-    blurb: 'If you like it, you should put a ring on it. Then bill it for the ring.', tone: ['#ff9ad8', '#a03ad0', '#ffe9fb'], wax: '#f5dcf5', wall: '#6a4a9c',
+  { id: 'saturn', name: 'Saturnectar', n: 13, plots: 2, seed: 51, home: 'gold', v: 8e5, open: 4e12, space: 1, tree: 2, ring: 1, sky: ['#5a2f78', '#ffb98a'], air: '#ffd29a', pos: [298, 34, -30],
+    blurb: 'Put a ring on it. Then invoice it.', tone: ['#ff9ad8', '#a03ad0', '#ffe9fb'], wax: '#f5dcf5', wall: '#6a4a9c',
     climate(e, t, m, lat, d) { if (m > .57) return ['prism', 1 + Math.floor(e * 4)]; if (Math.sin(lat * 13 + e * 4) > .45) return ['storm', 1]; return ['gold', 1 + Math.floor(e * 2.2)]; } },
 ];
-/* The financial year. Seasons only touch Planet Bee's hives; the other planets have no weather worth the name. */
+/* Space has no air. Terraforming fixes that in steps. at = share of the planet's tiles, air = speed of a hive with no greenhouse. */
+DATA.NO_AIR = .4;
+DATA.air = [
+  { at: .1,  name: 'Thin air', text: 'Bare hives fill at 65%', air: .65 },
+  { at: .25, name: 'First rain', text: 'Clouds form. Every hive here +25%', air: .65, fill: 1.25 },
+  { at: .5,  name: 'Helmets off', text: 'Blue sky. No greenhouse needed', air: 1, fill: 1.25 },
+  { at: 1,   name: 'Second Nature', text: 'Honey from here is worth double', air: 1, fill: 1.25, value: 2 },
+];
+/* The financial year. Seasons only touch Planet Bee's hives. */
 DATA.SEASON_SECS = 150;
 DATA.seasons = [
-  { id: 'spring', q: 'Q1', name: 'Spring', col: '#ff7fa8', home: 0, text: 'Hiring season. Hives cost 25% less and angel investors visit twice as often.' },
-  { id: 'summer', q: 'Q2', name: 'Summer', col: '#3f9d4a', home: 1, text: 'Peak pollen. Every hive fills 40% faster.' },
-  { id: 'fall',   q: 'Q3', name: 'Fall',   col: '#d9601e', home: 2, text: 'Harvest premium. Honey sells for 40% more, and maple woods pay double.' },
-  { id: 'winter', q: 'Q4', name: 'Winter', col: '#3f7fb8', home: 3, text: 'Hives on Planet Bee fill at half speed. Royal jelly doubles and breeding is half price.' },
+  { id: 'spring', q: 'Q1', name: 'Spring', col: '#ff7fa8', home: 0, text: 'Hives cost 25% less. Twice the angel investors.' },
+  { id: 'summer', q: 'Q2', name: 'Summer', col: '#3f9d4a', home: 1, text: 'Hives fill 40% faster.' },
+  { id: 'fall',   q: 'Q3', name: 'Fall',   col: '#d9601e', home: 2, text: 'Honey sells for 40% more. Maple pays double.' },
+  { id: 'winter', q: 'Q4', name: 'Winter', col: '#3f7fb8', home: 3, text: 'Hives at half speed. Double jelly, half-price breeding.' },
 ];
 DATA.blades = [
   { name: 'Butter knife',   w: .17 }, { name: 'Cost cutter', w: .23 }, { name: 'Hot take', w: .31 },
@@ -55,21 +65,29 @@ DATA.blades = [
 /* Everything you can put on a tile. Costs are for Planet Bee and scale up with each planet's honey price.
    moves = an arm or drone that carries things between buildings in range; makes = [what goes in, what comes out]. */
 DATA.kinds = {
-  hq:     { name: 'The Honey House', icon: 'hq', cat: 'hq', desc: 'Your workbench. Anything delivered here waits for you, or for the in-house crew.', base: 0, g: 1 },
-  hive:   { name: 'Hive', icon: 'hive', cat: 'bees', base: 12, g: 1.17, plots: 0, desc: 'Fills frames with honey. Check the biome first.' },
-  grab:   { name: 'The Visible Hand', icon: 'grab', cat: 'arms', base: 30, g: 1.16, plots: 0, range: 1, secs: 2.4, carry: 1, moves: 1, desc: 'Six-axis arm. Moves frames, combs and jars between neighbouring buildings.' },
-  evader: { name: 'The Wax Evader', icon: 'evader', cat: 'machines', base: 50, g: 1.18, plots: 0, secs: 6, makes: ['frame', 'comb'], desc: 'A scraping cell. Raw frames in, clean combs out, no wax paid.' },
-  spin:   { name: 'The Spin Doctor', icon: 'spin', cat: 'machines', base: 65, g: 1.18, plots: 0, secs: 4, makes: ['comb', 'jar'], desc: 'A centrifuge. Combs in, jars out, always a good story.' },
-  dock:   { name: 'Sales Dock', icon: 'dock', cat: 'machines', base: 80, g: 1.18, plots: 0, secs: 3, makes: ['jar', 'cash'], desc: 'A drone pad that sells jars, never below list price.' },
-  line:   { name: 'Beeline', icon: 'line', cat: 'arms', base: 30, g: 1.06, plots: 1, desc: 'A conveyor. Tap where it starts, then where it ends, up to 6 tiles apart.' },
-  smoke:  { name: 'Smooth Operator', icon: 'smoke', cat: 'service', base: 700, g: 1.22, plots: 2, range: 2, secs: 3, desc: 'A smoker arm. Visits hives in range and calms them: 30% faster for a while.' },
-  push:   { name: 'Pollen Pusher', icon: 'push', cat: 'service', base: 1500, g: 1.24, plots: 3, range: 2, secs: 3, desc: 'A pollinator arm with a duster. Hives it has visited fill 60% faster.' },
-  long:   { name: 'Long Arm of the Lawn', icon: 'long', cat: 'arms', base: 1800, g: 1.18, plots: 4, range: 3, secs: 3.4, carry: 3, moves: 1, desc: 'A heavy industrial arm. Reaches 3 tiles and carries 3 at a time.' },
-  sign:   { name: 'Buzz Marketing', icon: 'sign', cat: 'service', base: 6000, g: 1.6, plots: 6, desc: 'A billboard. Every sale everywhere is worth 5% more.' },
-  drone:  { name: 'Drone Capitalism', icon: 'drone', cat: 'arms', base: 9000, g: 1.22, plots: 8, range: 8, secs: 5, carry: 6, moves: 1, desc: 'A drone port. Hauls between any buildings within 8 tiles.' },
-  heat:   { name: 'Climate Denier', icon: 'heat', cat: 'service', base: 16000, g: 1.3, plots: 10, range: 2, desc: 'A weather machine. Hives in range ignore winter and bad biomes.' },
+  hq:     { name: 'The Honey House', icon: 'hq', cat: 'hq', desc: 'Your workbench, and the crew’s.', base: 0, g: 1 },
+  hive:   { name: 'Hive', icon: 'hive', cat: 'bees', base: 12, g: 1.13, plots: 0, desc: 'Fills frames with honey.' },
+  grab:   { name: 'The Visible Hand', icon: 'grab', cat: 'arms', base: 30, g: 1.11, plots: 0, range: 1, secs: 2.4, carry: 1, moves: 1, desc: 'Six-axis arm. Moves things between its neighbours.' },
+  evader: { name: 'The Wax Evader', icon: 'evader', cat: 'machines', base: 50, g: 1.12, plots: 0, secs: 6, makes: ['frame', 'comb'], desc: 'Scrapes frames into combs. No wax paid.' },
+  spin:   { name: 'The Spin Doctor', icon: 'spin', cat: 'machines', base: 65, g: 1.12, plots: 0, secs: 4, makes: ['comb', 'jar'], desc: 'Spins combs into jars. Always a good story.' },
+  dock:   { name: 'Sales Dock', icon: 'dock', cat: 'machines', base: 80, g: 1.12, plots: 0, secs: 3, makes: ['jar', 'cash'], desc: 'Sells jars by drone.' },
+  line:   { name: 'Beeline', icon: 'line', cat: 'arms', base: 30, g: 1.06, plots: 1, desc: 'Conveyor. Links two buildings up to 6 tiles apart.' },
+  smoke:  { name: 'Smooth Operator', icon: 'smoke', cat: 'service', base: 700, g: 1.22, plots: 2, range: 2, secs: 3, desc: 'Calms hives in reach: 30% faster.' },
+  push:   { name: 'Pollen Pusher', icon: 'push', cat: 'service', base: 1500, g: 1.24, plots: 3, range: 2, secs: 3, desc: 'Dusts hives in reach: 60% faster.' },
+  long:   { name: 'Long Arm of the Lawn', icon: 'long', cat: 'arms', base: 1800, g: 1.18, plots: 4, range: 3, secs: 3.4, carry: 3, moves: 1, desc: 'Heavy arm. Reaches 3 tiles, carries 3.' },
+  sign:   { name: 'Buzz Marketing', icon: 'sign', cat: 'service', base: 6000, g: 1.6, plots: 6, desc: 'Every sale everywhere +5%.' },
+  drone:  { name: 'Drone Capitalism', icon: 'drone', cat: 'arms', base: 9000, g: 1.22, plots: 8, range: 8, secs: 5, carry: 6, moves: 1, desc: 'Hauls anything within 8 tiles.' },
+  heat:   { name: 'Climate Denier', icon: 'heat', cat: 'service', base: 16000, g: 1.3, plots: 10, range: 2, desc: 'Hives in reach ignore winter and bad ground.' },
+  solar:  { name: 'Sunny Disposition', icon: 'solar', cat: 'service', base: 420, g: 1.2, plots: 2, range: 2, desc: 'Solar panels. Machines and arms in reach +25%.' },
+  lab:    { name: 'The Nectar Institute', icon: 'lab', cat: 'service', base: 1100, g: 1.55, plots: 4, secs: 12, desc: 'Bee scientists. They make science, science makes formulas.' },
+  /* space only */
+  glass:  { name: 'The Glass Ceiling', icon: 'glass', cat: 'space', space: 1, base: 60, g: 1.17, range: 2, desc: 'Greenhouse. Hives in reach get air.' },
+  ice:    { name: 'Ice Breaker', icon: 'ice', cat: 'space', space: 1, base: 90, g: 1.2, secs: 5, makes: [null, 'ice'], desc: 'Drills ice, for terraformers.' },
+  terra:  { name: 'Terra Firm', icon: 'terra', cat: 'space', space: 1, base: 260, g: 1.2, range: 3, secs: 6, makes: ['ice', 'land'], desc: 'Terraformer. Turns ice into living land.' },
+  lift:   { name: 'Upward Mobility', icon: 'lift', cat: 'space', space: 1, base: 1600, g: 1.45, secs: 2.5, makes: ['jar', 'cash'], mul: 2.5, tray: 24, desc: 'Space elevator. Jars sell for ×2.5.' },
+  nest:   { name: 'Drone nest', hidden: 1, base: 0, g: 1, range: 3, secs: 4, carry: 2, moves: 1, desc: '' },
 };
-DATA.items = { frame: 'frames', comb: 'combs', jar: 'jars' };
+DATA.items = { frame: 'frames', comb: 'combs', jar: 'jars', ice: 'ice' };
 DATA.LINE_MAX = 6;
 /* Upgrade trees: three branches, then one of two capstones (needs 5 points). x = effect per level.
    Every placed building has its own. */
@@ -103,29 +121,71 @@ DATA.trees = {
   dock: { node: MAKE('Nicer labels', 'Jars sell for'), cap: [{ id: 'prime', name: 'Same-day delivery', k: 9, say: 'Sells twice as fast', speed: 2 }, { id: 'lux', name: 'Luxury brand', k: 9, say: 'Jars sell for 40% more', value: 1.4 }] },
   smoke: { node: SERVICE, cap: [{ id: 'fog', name: 'Fog machine', k: 6, say: 'Works twice as fast', speed: 2 }, { id: 'zen', name: 'Mindfulness app', k: 6, say: 'Effect 50% stronger', pot: 1.5 }] },
   push: { node: SERVICE, cap: [{ id: 'blow', name: 'Leaf blower', k: 6, say: 'Works twice as fast', speed: 2 }, { id: 'gmo', name: 'Designer pollen', k: 6, say: 'Effect 50% stronger', pot: 1.5 }] },
+  solar: { node: [SERVICE[1], { id: 'pot', name: 'Shinier cells', max: 4, k: 1.6, x: .3, say: n => `Output ${n}% higher` }], cap: [{ id: 'track', name: 'Sunflower mounts', k: 6, say: 'Output ×1.6', pot: 1.6 }, { id: 'farm', name: 'Solar farm', k: 6, say: 'Reaches 2 more tiles', range: 2 }] },
+  lab: { node: [{ id: 'speed', name: 'More interns', max: 5, k: 1.2, x: .4, say: n => `Science ${n}% faster` }], cap: [{ id: 'peer', name: 'Peer review', k: 5, say: 'Science ×2. The peers are also you', speed: 2 }, { id: 'grant', name: 'Grant money', k: 5, say: 'Science ×1.5, formulas 20% cheaper', speed: 1.5, grant: 1 }] },
+  glass: { node: [SERVICE[1], { id: 'pot', name: 'Grow lamps', max: 4, k: 1.6, x: .25, say: n => `Hives in reach ${n}% faster` }], cap: [{ id: 'farm', name: 'Vertical farm', k: 6, say: 'Effect ×1.6', pot: 1.6 }, { id: 'biome', name: 'Biodome', k: 6, say: 'Reaches 2 more tiles', range: 2 }] },
+  ice: { node: [{ id: 'speed', name: 'Hotter drill', max: 4, k: 1.2, x: .4, say: n => `Drills ${n}% faster` }, { id: 'cap', name: 'Bigger freezer', max: 3, k: .6, x: 6, say: n => `Holds ${n} more` }], cap: [{ id: 'core', name: 'Core values', k: 7, say: 'Drills ×2.5', speed: 2.5 }, { id: 'comet', name: 'Comet catcher', k: 7, say: 'Drills ×1.5, holds double', speed: 1.5, tray: 2 }] },
+  terra: { node: [{ id: 'speed', name: 'Growth mindset', max: 4, k: 1.2, x: .5, say: n => `Terraforms ${n}% faster` }, { id: 'range', name: 'Longer hose', max: 3, k: 1.8, x: 1, say: n => `Reaches ${n} more tile${n > 1 ? 's' : ''}` }], cap: [{ id: 'twin', name: 'Double nature', k: 6, say: 'Two tiles per ice', yield: 2 }, { id: 'world', name: 'Global warming', k: 6, say: 'Reaches the whole planet', world: 1 }] },
+  lift: { node: MAKE('First-class cabin', 'Jars sell for'), cap: [{ id: 'express', name: 'Express car', k: 7, say: 'Twice as fast', speed: 2 }, { id: 'exit', name: 'Exit strategy', k: 7, say: 'Jars sell for 60% more', value: 1.6 }] },
   heat: { node: [SERVICE[1]] }, line: { node: [{ id: 'speed', name: 'Faster belt', max: 4, k: 1.5, x: .6, say: n => `Runs ${n}% faster` }] }, sign: { node: [] },
 };
 DATA.CAP_POINTS = 5;
 
 /* Developing land in bulk. */
 DATA.bulk = {
-  cell: { name: 'Cookie cutter', plots: 5, desc: 'Stamps a complete cell in one go: an arm ringed by 3 hives, a Wax Evader, a Spin Doctor and a Sales Dock.' },
-  estate: { name: 'Combglomerate', plots: 9, desc: 'Paves a whole plot into one mega-factory that grows, scrapes, spins and sells on its own.' },
+  cell: { name: 'Cookie cutter', plots: 5, desc: 'Stamps a whole production cell in one tap.' },
+  estate: { name: 'Combglomerate', plots: 9, desc: 'One factory the size of a plot. Does everything.' },
 };
 DATA.ESTATE_MAX = 10;
 
+/* Lab work. One formula is in the jar at a time; each level strengthens it. Effects multiply: up to x per level. */
+DATA.formulas = [
+  { id: 'raw',    name: 'Raw and Honest', cost: 0,  desc: 'Just honey. Ingredients: honey' },
+  { id: 'lite',   name: 'Honey Lite',     cost: 6,  fx: { fill: .3 }, desc: 'Half the honey, same jar', say: n => `Hives +${n}%` },
+  { id: 'inst',   name: 'Instant Honey',  cost: 10, fx: { robot: .2 }, desc: 'Just add honey', say: n => `Machines +${n}%` },
+  { id: 'hot',    name: 'Hot Honey',      cost: 18, fx: { price: .3 }, desc: 'Goes on pizza. Goes on everything', say: n => `Sales +${n}%` },
+  { id: 'royal',  name: 'Placebo Royale', cost: 40, fx: { jelly: .5, price: .15 }, desc: 'Works if you believe the label', say: n => `Royal jelly +${n}%, sales +${Math.round(n * .3)}%` },
+  { id: 'dark',   name: 'Dark Matter Honey', cost: 120, space: 1, fx: { price: .3, fill: .2, robot: .1 }, desc: 'Weighs more than the spoon', say: n => `Sales +${n}%, hives +${Math.round(n * .67)}%` },
+];
+DATA.FORM_MAX = 6;
+/* How moreish the honey is. Each step sells more, and brings the inspector sooner. */
+DATA.crave = [
+  { name: 'Food',            text: 'People eat it, then stop' },
+  { name: 'Moreish',         text: 'One spoon becomes three', cost: 5 },
+  { name: 'Hard to put down', text: 'The jar no longer has a lid', cost: 14 },
+  { name: 'Habit-forming',   text: 'Now with a streak counter', cost: 35 },
+  { name: 'Endless Scroll',  text: 'The jar refills itself while you look away', cost: 80 },
+  { name: 'Terms apply',     text: 'Quitting requires a phone call', cost: 180 },
+  { name: 'Load-bearing',    text: 'Society cannot function without it', cost: 400 },
+];
+DATA.CRAVE_X = .22;
+DATA.hearing = { title: 'The inspector has questions', ask: ['“Is this honey addictive?”', '“Why does the jar vibrate?”', '“What is a ‘retention spoon’?”', '“Why did my nephew sell his bike?”', '“Is ‘more’ a flavour?”'],
+  opts: [{ id: 'blame', name: 'Blame the bees', text: 'Even odds' }, { id: 'pay', name: 'Pay the fine', text: 'Safe and dull' }, { id: 'leaf', name: 'Put a leaf on the label', text: 'Looks natural. No visits for a while' }] };
+
+/* The Honey House grows. Rooms are shared by every planet's house. x = effect per level. */
+DATA.rooms = [
+  { id: 'loft',   name: 'Storage loft',  max: 5, base: 90,    k: 3.2, x: 40, say: l => `Room for ${40 + 40 * l} frames` },
+  { id: 'nest',   name: 'Drone nest',    max: 6, base: 600,   k: 4,   x: 1,  say: l => `${l} house drone${l > 1 ? 's' : ''}, hauling within 3 tiles` },
+  { id: 'glass',  name: 'Conservatory',  max: 5, base: 900,   k: 4.5, x: .3, say: l => `Hives within 2 tiles +${30 * l}%` },
+  { id: 'silo',   name: 'Honey silo',    max: 5, base: 2500,  k: 5.5, x: .06, say: l => `Every sale +${6 * l}%` },
+  { id: 'office', name: 'Corner office', max: 5, base: 5000,  k: 6,   x: .07, say: l => `Research ${7 * l}% cheaper` },
+  { id: 'cafe',   name: 'Cat café',      max: 1, base: 40000, k: 1,   x: 1,  say: () => 'Biscuit earns 1 royal jelly a minute' },
+];
+DATA.stages = [[0, 'Garden shed'], [2, 'Cottage'], [6, 'Farmhouse'], [11, 'Manor'], [17, 'Headquarters'], [27, 'Honey Tower']]; // by rooms built
+
 /* Head-office research. max 1 = one-off. */
 DATA.tools = [
-  { id: 'blade',   icon: 'blade',  name: 'Cutting edge',   max: 5,  base: 35,   k: 13,   desc: 'A wider hand scraper. Every Wax Evader works 15% faster too.' },
-  { id: 'drum',    icon: 'drum',   name: 'Extraction economy', max: 8, base: 70, k: 6,   desc: 'Fewer turns of the crank, more combs per load. Spin Doctors 10% faster.' },
-  { id: 'flowers', icon: 'flower', name: 'Growth stocks',  max: 60, base: 40,   k: 2.6,  desc: 'More flowers. Every hive everywhere fills 8% faster.' },
-  { id: 'comb',    icon: 'comb',   name: 'Deep pockets',   max: 60, base: 70,   k: 2.7,  desc: 'Deeper comb. Every frame everywhere holds 15% more honey.' },
-  { id: 'servo',   icon: 'grab',   name: 'Arms race',      max: 30, base: 400,  k: 3.4,  desc: 'Better motors. Every arm, drone and machine works 10% faster.' },
-  { id: 'offshore', icon: 'wave',  name: 'Offshore accounts', max: 1, base: 9000, k: 1,  desc: 'Build on water. Sales Docks out there earn 50% more.' },
-  { id: 'picnic',  icon: 'bear',   name: 'Bear market hedge', max: 1, base: 30000, k: 1, desc: 'A picnic on retainer. The bear brings royal jelly instead of stealing.' },
-  { id: 'net',     icon: 'net',    name: 'Safety net',     max: 1,  base: 2e6,  k: 1,    desc: 'Signs any angel investor you miss.' },
-  { id: 'agent',   icon: 'land',   name: 'Manifest Nectarny', max: 1, base: 5e6, k: 1,   desc: 'An estate agent-bee. Buys the cheapest plot next door whenever you can afford it ten times over.' },
-  { id: 'ears',    icon: 'dance',  name: 'Insider trading', max: 1, base: 3e7,  k: 1,    desc: 'Reads any waggle dance you leave waiting. Perfectly legal for bees.' },
+  { id: 'blade',   icon: 'blade',  name: 'Cutting edge',   max: 5,  base: 35,   k: 13,   desc: 'Wider scraper. Wax Evaders +15%.' },
+  { id: 'drum',    icon: 'drum',   name: 'Extraction economy', max: 8, base: 70, k: 6,   desc: 'Fewer turns, bigger loads. Spin Doctors +10%.' },
+  { id: 'flowers', icon: 'flower', name: 'Growth stocks',  max: 60, base: 40,   k: 2.6,  desc: 'Every hive +8%.' },
+  { id: 'comb',    icon: 'comb',   name: 'Deep pockets',   max: 60, base: 70,   k: 2.7,  desc: 'Every frame +15%.' },
+  { id: 'servo',   icon: 'grab',   name: 'Arms race',      max: 30, base: 400,  k: 3.4,  desc: 'Every arm, drone and machine +10%.' },
+  { id: 'seed',    icon: 'sprout', name: 'Seed funding',   max: 12, base: 3e6,  k: 6, space: 1, desc: 'Terraforming +30%.' },
+  { id: 'offshore', icon: 'wave',  name: 'Offshore accounts', max: 1, base: 9000, k: 1,  desc: 'Build on water.' },
+  { id: 'picnic',  icon: 'bear',   name: 'Bear market hedge', max: 1, base: 30000, k: 1, desc: 'The bear brings jelly instead of eating frames.' },
+  { id: 'net',     icon: 'net',    name: 'Safety net',     max: 1,  base: 2e6,  k: 1,    desc: 'Signs any investor you miss.' },
+  { id: 'agent',   icon: 'land',   name: 'Manifest Nectarny', max: 1, base: 5e6, k: 1,   desc: 'Buys the cheapest plot when it is under a tenth of your cash.' },
+  { id: 'ears',    icon: 'dance',  name: 'Insider trading', max: 1, base: 3e7,  k: 1,    desc: 'Reads waggle dances you miss. Legal, for bees.' },
 ];
 
 /* Acquisitions: one-offs, in order. Each multiplies every sale by 1.2. */
@@ -148,7 +208,7 @@ DATA.titles = [[0, 'Hobbyist'], [100, 'Side hustler'], [2000, 'Small buzzness ow
 
 DATA.candles = [
   { id: 'c_fill',  name: 'Growth candle',   col: '#3f9d4a', desc: 'Hives fill twice as fast', secs: 90 },
-  { id: 'c_robot', name: 'Overtime candle', col: '#2a7f9e', desc: 'Burns at both ends. Robots twice as fast', secs: 90 },
+  { id: 'c_robot', name: 'Overtime candle', col: '#2a7f9e', desc: 'Robots work twice as fast', secs: 90 },
   { id: 'c_price', name: 'Hype candle',     col: '#d9286b', desc: 'Honey sells for 60% more', secs: 90 },
 ];
 
@@ -156,7 +216,7 @@ DATA.buffs = {
   rush:   { name: 'Bull run',        desc: 'Hives fill 4x faster', col: '#3f9d4a' },
   slick:  { name: 'Slippery slope',  desc: 'Blade is far wider', col: '#d9286b' },
   turbo:  { name: 'Sugar high',      desc: 'Robots work 3x faster', col: '#2a7f9e' },
-  flow:   { name: 'Hot tip',         desc: 'Scouts found flowers: hives fill 3x faster', col: '#e07a00' },
+  flow:   { name: 'Hot tip',         desc: 'Hives fill 3x faster', col: '#e07a00' },
   c_fill: { name: 'Growth candle',   desc: 'Hives fill 2x faster', col: '#3f9d4a' },
   c_robot:{ name: 'Overtime candle', desc: 'Robots 2x faster', col: '#2a7f9e' },
   c_price:{ name: 'Hype candle',     desc: 'Honey sells for 60% more', col: '#d9286b' },
@@ -189,39 +249,50 @@ DATA.comb = { name: 'The Dyson Swarm', rings: 6, base: 2.5e14, k: 2.6 };
 
 /* Goals: one at a time, always on screen. p = [have, need]. */
 const HAS = k => SIM.count(k), OPEN = i => SIM.S.pl[i].open ? 1 : 0;
+const GREEN = () => SIM.greenest();
 DATA.goals = [
-  { t: 'Tap the hive to pull a ripe frame', p: S => [S.st.pulled, 1], r: { cash: 3 } },
-  { t: 'Go to the Honey House and scrape the wax off', p: S => [S.st.hand, 1], r: { cash: 4 } },
-  { t: 'Drag in circles on the drum to crank the honey out', p: S => [S.st.spun, 1], r: { wax: 5 } },
+  { t: 'Tap the hive', p: S => [S.st.pulled, 1], r: { cash: 3 } },
+  { t: 'Go into the Honey House and scrape the wax off', p: S => [S.st.hand, 1], r: { cash: 4 } },
+  { t: 'Drag circles on the drum', p: S => [S.st.spun, 1], r: { wax: 5 } },
   { t: 'Tap the jar to sell it', p: S => [S.st.sales, 1], r: { cash: 14 } },
-  { t: 'Expand aggressively: build two more hives next to each other', p: () => [HAS('hive'), 3], r: { wax: 10 } },
-  { t: 'Press and hold a hive to calm it with smoke', p: S => [S.st.smoked, 1], r: { jelly: 1, cash: 10 } },
-  { t: 'Research a better cutting edge', p: S => [S.up.blade, 1], r: { cash: 25 } },
-  { t: 'Build a Visible Hand touching both a hive and the Honey House', p: S => [S.st.moved, 1], r: { cash: 60 } },
-  { t: 'Light a candle from your own wax', p: S => [S.st.candles, 1], r: { jelly: 2 } },
+  { t: 'Build two more hives, side by side', p: () => [HAS('hive'), 3], r: { wax: 10 } },
+  { t: 'Hold a hive to smoke it calm', p: S => [S.st.smoked, 1], r: { jelly: 1, cash: 10 } },
+  { t: 'Research a better blade', p: S => [S.up.blade, 1], r: { cash: 25 } },
+  { t: 'Build an arm between a hive and the Honey House', p: S => [S.st.moved, 1], r: { cash: 60 } },
+  { t: 'Light a candle', p: S => [S.st.candles, 1], r: { jelly: 2 } },
   { t: 'Buy the plot next door', p: () => [SIM.plotsOwned(), 2], r: { cash: 120 } },
-  { t: 'Build a Wax Evader within reach of an arm', p: S => [S.st.machined, 1], r: { cash: 80 }, gift: { jelly: 3 } },
-  { t: 'Hire bumblebees in the Bees menu', p: S => [S.bees.bumble ? 1 : 0, 1], r: { wax: 25 } },
-  { t: 'Finish the line: sell a jar without touching anything', p: S => [S.st.auto, 1], r: { jelly: 3, cash: 200 } },
+  { t: 'Build a Wax Evader next to an arm', p: S => [S.st.machined, 1], r: { cash: 80 }, gift: { jelly: 3 } },
+  { t: 'Hire bumblebees', p: S => [S.bees.bumble ? 1 : 0, 1], r: { wax: 25 } },
+  { t: 'Finish the line: sell a jar hands-free', p: S => [S.st.auto, 1], r: { jelly: 3, cash: 200 } },
+  { t: 'Expand the Honey House twice', p: () => [SIM.rooms(), 2], r: { jelly: 2, cash: 300 } },
   { t: 'Give any arm two upgrades', p: S => [SIM.bestTree(), 2], r: { cash: 200 } },
   { t: 'Hit a quarterly target', p: S => [S.st.orders, 1], r: { jelly: 2, wax: 15 } },
-  { t: 'Run hives in three different biomes', p: () => [SIM.biomesUsed(), 3], r: { jelly: 4 } },
-  { t: 'Act on a tip: read a waggle dance', p: S => [S.st.danced, 1], r: { jelly: 3 } },
+  { t: 'Add a drone nest to the house', p: S => [S.hx.nest, 1], r: { jelly: 3 } },
+  { t: 'Keep hives in three biomes', p: () => [SIM.biomesUsed(), 3], r: { jelly: 4 } },
+  { t: 'Read a waggle dance', p: S => [S.st.danced, 1], r: { jelly: 3 } },
   { t: 'Own five plots', p: () => [SIM.plotsOwned(), 5], r: { jelly: 4 } },
-  { t: 'Stamp a whole cell with the Cookie cutter', p: S => [S.st.cells, 1], r: { jelly: 4 } },
-  { t: 'Make your first acquisition', p: S => [Object.keys(S.deals).length, 1], r: { jelly: 3 } },
-  { t: 'Breed a new kind of employee', p: S => [S.st.bred, 1], r: { jelly: 6 } },
-  { t: 'Pave a whole plot into a Combglomerate', p: () => [SIM.estates(), 1], r: { jelly: 6 } },
+  { t: 'Build a lab for the bee scientists', p: () => [HAS('lab'), 1], r: { jelly: 3 } },
+  { t: 'Put a new formula in the jar', p: S => [S.form !== 'raw' ? 1 : 0, 1], r: { jelly: 4 } },
+  { t: 'Stamp a Cookie cutter cell', p: S => [S.st.cells, 1], r: { jelly: 4 } },
+  { t: 'Make an acquisition', p: S => [Object.keys(S.deals).length, 1], r: { jelly: 3 } },
+  { t: 'Breed a new bee', p: S => [S.st.bred, 1], r: { jelly: 6 } },
+  { t: 'Pave a plot into a Combglomerate', p: () => [SIM.estates(), 1], r: { jelly: 6 } },
   { t: 'Own a quarter of Planet Bee', p: () => [SIM.plotsOwned(0), 23], r: { jelly: 10 } },
-  { t: 'Own half of Planet Bee', p: () => [SIM.plotsOwned(0), 46], r: { jelly: 14 } },
   { t: 'Sign an angel investor', p: S => [S.st.gold, 1], r: { jelly: 3 } },
+  { t: 'Own half of Planet Bee', p: () => [SIM.plotsOwned(0), 46], r: { jelly: 14 } },
+  { t: 'Make the honey habit-forming', p: S => [S.crave, 3], r: { jelly: 8 } },
   { t: 'Run five Combglomerates', p: () => [SIM.estates(), 5], r: { jelly: 15 } },
-  { t: 'Own every plot on Planet Bee', p: () => [SIM.plotsOwned(0), 92], r: { jelly: 50 } },
-  { t: 'Scroll all the way out and buy a rocket to the Honeymoon', p: () => [OPEN(1), 1], r: { jelly: 20 } },
+  { t: 'Own all of Planet Bee', p: () => [SIM.plotsOwned(0), 92], r: { jelly: 50 } },
+  { t: 'Zoom all the way out and buy a rocket', p: () => [OPEN(1), 1], r: { jelly: 20 } },
+  { t: 'Drill ice and feed it to a terraformer', p: S => [S.st.green, 1], r: { jelly: 15 } },
+  { t: 'Build a space elevator', p: () => [HAS('lift'), 1], r: { jelly: 15 } },
+  { t: 'Terraform a quarter of a planet', p: () => [Math.floor(GREEN() * 100), 25], r: { jelly: 25 } },
   { t: 'Breed a bee that needs a helmet', p: S => [DATA.bees.some(b => b.space && S.bees[b.id]) ? 1 : 0, 1], r: { jelly: 25 } },
-  { t: 'Activate the Red Plan-Bee', p: () => [OPEN(2), 1], r: { jelly: 30 } },
+  { t: 'Land on the Red Plan-Bee', p: () => [OPEN(2), 1], r: { jelly: 30 } },
+  { t: 'Terraform half a planet', p: () => [Math.floor(GREEN() * 100), 50], r: { jelly: 35 } },
   { t: 'Put a ring on Saturnectar', p: () => [OPEN(3), 1], r: { jelly: 40 } },
-  { t: 'Zoom out, tap the Sun and launch a Dyson Swarm', p: S => [S.comb, 1], r: { jelly: 40 } },
+  { t: 'Terraform a whole planet', p: () => [Math.floor(GREEN() * 100), 100], r: { jelly: 60 } },
+  { t: 'Zoom out, tap the Sun, launch a Dyson Swarm', p: S => [S.comb, 1], r: { jelly: 40 } },
   { t: 'Own the Sun', p: S => [S.comb, 6], r: { jelly: 100 } },
 ];
 
@@ -251,6 +322,24 @@ DATA.news = [
   [() => SIM.estates(), 'Wetland successfully redeveloped into Combglomerate'],
   [() => OPEN(1), 'Honeymoon phase going well, say all parties'],
   [() => OPEN(1), 'Moon landing real, moon honey “also real, legally”'],
+  [() => HAS('solar'), 'Sun asks for royalties, told to read the contract'],
+  [() => HAS('lab'), 'Study funded by honey finds honey is good'],
+  [() => HAS('lab'), 'Four out of five bee scientists “too busy to comment”'],
+  [S => S.crave > 0, 'Man “just having one more spoon” since Tuesday'],
+  [S => S.crave > 1, 'Toast now considered a delivery device'],
+  [S => S.crave > 2, 'Honey reminds users they have not opened the jar today'],
+  [S => S.crave > 3, 'Wellness app helps you quit honey, sponsored by honey'],
+  [S => S.crave > 4, 'Customer on hold to cancel since spring; hold music is buzzing'],
+  [S => S.crave > 5, 'Economists: removing honey now “structurally unwise”'],
+  [S => S.form === 'lite', 'Honey Lite contains 50% less honey, 100% more adjective'],
+  [S => S.form === 'inst', 'Instant Honey: “just add honey”, says label'],
+  [() => HAS('glass'), 'Bees break Glass Ceiling, asked to pay for it'],
+  [() => HAS('terra'), 'Moon rezoned as “lawn”'],
+  [() => HAS('lift'), 'Space elevator stuck between floors, floors not found'],
+  [() => GREEN() >= .25, 'First rain on another world; umbrellas up 900%'],
+  [() => GREEN() >= .5, 'Bees remove helmets, regret smelling Biscuit'],
+  [S => S.hx.nest > 2, 'House drones form union, then formation'],
+  [S => S.hx.cafe, 'Cat café opens. No coffee. One cat'],
   [() => OPEN(2), 'Mars colony has no oxygen, excellent toast'],
   [() => OPEN(3), 'Saturn accepts ring back, keeps deposit'],
   [S => S.deals.llc, 'Bees surprised to learn they are shareholders, not told of what'],
@@ -299,6 +388,14 @@ DATA.badges = [
   { id: 'cells10', name: 'Copy, paste',      desc: 'Stamp ten Cookie cutter cells', ok: S => S.st.cells >= 10 },
   { id: 'year',    name: 'Annual report',    desc: 'Trade through a whole year', ok: S => S.year >= 1 },
   { id: 'orders',  name: 'Reliable supplier', desc: 'Hit 8 quarterly targets', ok: S => S.st.orders >= 8 },
+  { id: 'home',    name: 'Home sweet comb',  desc: 'Build 15 rooms on the Honey House', ok: () => SIM.rooms() >= 15 },
+  { id: 'solar5',  name: 'Bright idea',      desc: 'Keep 5 solar arrays', ok: () => HAS('solar') >= 5 },
+  { id: 'form',    name: 'Nobeel Prize',     desc: 'Research every formula', ok: S => DATA.formulas.every(f => !f.cost || S.forms[f.id]) },
+  { id: 'crave6',  name: 'Just one more',    desc: 'Make honey load-bearing', ok: S => S.crave >= 6 },
+  { id: 'glass5',  name: 'Greenhouse gains', desc: 'Keep 6 greenhouses', ok: () => HAS('glass') >= 6 },
+  { id: 'lift',    name: 'Going up',         desc: 'Build a space elevator', ok: () => HAS('lift') >= 1 },
+  { id: 'air',     name: 'Helmets off',      desc: 'Terraform half a planet', ok: () => GREEN() >= .5 },
+  { id: 'eden',    name: 'Second Nature',    desc: 'Terraform a whole planet', ok: () => GREEN() >= 1 },
   { id: 'space',   name: 'One small buzz',   desc: 'Open the Honeymoon', ok: () => OPEN(1) },
   { id: 'sp6',     name: 'Beekeeper’s dozen, halved', desc: 'Know 6 kinds of bee', ok: S => Object.keys(S.bees).length >= 6 },
   { id: 'sp16',    name: 'Full bee book',    desc: 'Know all 16 kinds of bee', ok: S => Object.keys(S.bees).length >= 16 },
@@ -310,6 +407,8 @@ DATA.badges = [
   { id: 's_stroke', secret: 1, name: 'Without lifting a finger', desc: 'Uncapped a whole frame in one stroke', hint: 'The blade never leaves the comb.' },
   { id: 's_cat',    secret: 1, name: 'Cat burglar',     desc: 'Petted Biscuit seven times', hint: 'Someone is asleep on the job.' },
   { id: 's_catn',   secret: 1, name: 'Catstronaut',     desc: 'Found Biscuit in space', hint: 'How did you get up here?' },
+  { id: 's_air',    secret: 1, name: 'Breath of fresh air', desc: 'Petted Biscuit on another world, no helmet', hint: 'Biscuit would like that thing off.' },
+  { id: 's_leaf',   secret: 1, name: 'All natural', desc: 'Put five leaves on the label', hint: 'Inspectors love greenery.', ok: S => S.st.leaf >= 5 },
   { id: 's_hum',    secret: 1, name: 'Just listening',  desc: 'Watched the hives for 45 seconds without touching a thing', hint: 'Do nothing, beautifully.' },
   { id: 's_fast',   secret: 1, name: 'Escape velocity', desc: 'Spun the drum absurdly fast', hint: 'Faster. No, faster.' },
   { id: 's_peak',   secret: 1, name: 'Top of the market', desc: 'Sold by hand at a price above 1.4x', hint: 'The market breathes. Wait for it.' },

@@ -37,6 +37,8 @@ p{margin:0}
 #goal.pop{animation:pop .5s}
 .bar{height:8px;border-radius:9px;background:var(--line);overflow:hidden}.bar i{display:block;height:100%;background:var(--green);border-radius:9px;transition:width .3s}
 #buffs{position:absolute;left:12px;top:232px;display:grid;gap:5px;justify-items:start;pointer-events:none}
+#buffs button{pointer-events:auto;min-height:44px;border-radius:14px;padding:4px 14px;color:#fff;font-weight:700;font-size:15px;border:3px solid #fff6e2}#buffs .air{background:#2c7a45}#buffs .hear{background:#c42238;animation:hearp 1s infinite alternate}@keyframes hearp{to{box-shadow:0 0 0 7px rgba(255,196,46,.75)}}
+.row.pour{box-shadow:0 0 0 3px #ffc42e}
 #buffs span{color:#fff;font-weight:700;font-size:14px;border-radius:10px;padding:4px 10px}
 
 #zoom{position:absolute;right:12px;top:50%;transform:translateY(-50%);display:grid;gap:6px}
@@ -132,7 +134,7 @@ textarea{width:100%;height:84px;font:14px/1.4 ui-monospace,monospace;font-size:1
 #modal{position:absolute;inset:0;background:rgba(26,16,48,.6);display:grid;place-items:center;padding:12px;z-index:9;overflow:auto}
 #modal>div{background:var(--card);border-radius:26px;padding:22px;width:min(560px,100%);display:grid;gap:14px;position:relative}
 #modal h2{font-size:32px;padding-right:44px}
-#modal .big{font:800 52px/1 var(--disp);color:var(--pink)}
+#modal small{display:block;font-size:14px;font-weight:600;opacity:.85}#modal .big{font:800 52px/1 var(--disp);color:var(--pink)}
 #dance{width:100%;aspect-ratio:1.55;border-radius:18px;touch-action:none;cursor:pointer;display:block}
 
 /* title */

@@ -16,7 +16,10 @@ No build step. Serve this folder and open it:
 - **Automation:** hive → arm → Wax Evader → Spin Doctor → Sales Dock. Arms only reach nearby tiles; Beelines, long arms and drones cover distance. Every building has its own upgrade tree with a choice of final form.
 - **Land:** each planet is a generated hex globe. Biomes trade off hive speed, honey price, machine speed and arm reach. Own every plot to unlock the next rocket.
 - **At scale:** Cookie cutter stamps whole cells, Combglomerates pave whole plots, and one button develops everything you own.
-- **Also:** four seasons, 16 bees to hire and breed, waggle dances to read, candles, acquisitions, badges and secret badges.
+- **Space:** no air. Greenhouses keep hives going, Ice Breakers feed terraformers, and planets turn green, then blue-skied, in four steps. Space elevators sell for more.
+- **The Honey House:** grows from a garden shed to a tower: loft, drone nests, conservatory, silo, corner office, cat café.
+- **The lab:** bee scientists research formulas and make the honey ever harder to put down, until the inspector calls.
+- **Also:** solar panels, four seasons, 16 bees to hire and breed, waggle dances to read, candles, acquisitions, badges and secret badges.
 
 ## Files
 
