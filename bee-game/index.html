@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Humdinger bee empire</title>
+<meta name="claude:search" content="Humdinger is a 3D beekeeping factory game. You start with one hive on a small planet, scrape wax off frames by hand, then build robot arms, conveyors, drones and factories, buy land plot by plot until you own the planet, and expand to the Moon, Mars and Saturn. Bright low-poly look with four seasons, bee breeding, badges and secrets. Similar to idle, tycoon and Satisfactory-style automation games.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;700;800&family=Grandstander:wght@700;800&display=swap">
+<link rel="stylesheet" href="css/game.css">
+</head>
+<body>
+<div id="app" class="intro">
+  <canvas id="gl" tabindex="0" aria-label="The farm. Arrow keys move, plus and minus zoom, Q and E turn, F pulls the nearest ripe frame, H opens the Honey House."></canvas>
+  <div id="fade"></div>
+
+  <header id="top">
+    <div id="ticker" aria-hidden="true"><b id="hny"></b><span id="news"></span></div>
+    <div id="money"><strong id="cash">$0</strong><span id="rate"></span><em id="rank"></em></div>
+    <div id="res"><span id="wax" title="Beeswax: makes candles"></span><span id="jelly" title="Royal jelly: hires and breeds bees"></span></div>
+    <button id="season" data-act="panel:season"><i id="dial"></i><span id="seasonT"></span></button>
+    <button id="gear" data-act="panel:settings" aria-label="Settings"></button>
+  </header>
+  <section id="goal" aria-live="polite"></section>
+  <div id="buffs"></div>
+
+  <div id="zoom"><button data-act="zoom:in" aria-label="Zoom in">+</button><button data-act="zoom:out" aria-label="Zoom out">−</button><button data-act="zoom:planet" id="globe"></button></div>
+
+  <footer id="bottom">
+    <div id="place" hidden></div>
+    <div id="pick" hidden></div>
+    <nav id="nav" aria-label="Menus"></nav>
+    <div id="shelf" role="group" aria-label="Build"></div>
+  </footer>
+  <footer id="bench" hidden></footer>
+  <div id="combo" aria-hidden="true"></div>
+
+  <aside id="side" hidden aria-label="Details"></aside>
+  <div id="floats" aria-hidden="true"></div>
+  <div id="toasts" role="status"></div>
+  <div id="modal" hidden role="dialog" aria-modal="true"></div>
+
+  <main id="title">
+    <h1>Humdinger</h1>
+    <p>Start with one hive. Automate it. Buy the field, then the planet, then the Sun.</p>
+    <button id="play" class="go" disabled>Growing a planet…</button>
+    <small id="last"></small>
+  </main>
+</div>
+<script src="vendor/three.min.js"></script>
+<script src="js/data.js"></script>
+<script src="js/geo.js"></script>
+<script src="js/sim.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/kit.js"></script>
+<script src="js/models.js"></script>
+<script src="js/house.js"></script>
+<script src="js/view.js"></script>
+<script src="js/dance.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

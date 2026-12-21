@@ -1,0 +1,35 @@
+# Humdinger
+
+A 3D beekeeping game about capitalism taken too far. Start with one hive and a butter knife, automate it, buy the whole planet plot by plot, then expand to three more planets and the Sun.
+
+It is separate from the coffee app in this repository and shares no code with it.
+
+## Run it
+
+No build step. Serve this folder and open it:
+
+    python3 -m http.server 8000 --directory bee-game
+
+## How it plays
+
+- **By hand:** pull a frame, scrape off the wax, crank the drum, sell the jar at a good price.
+- **Automation:** hive → arm → Wax Evader → Spin Doctor → Sales Dock. Arms only reach nearby tiles; Beelines, long arms and drones cover distance. Every building has its own upgrade tree with a choice of final form.
+- **Land:** each planet is a generated hex globe. Biomes trade off hive speed, honey price, machine speed and arm reach. Own every plot to unlock the next rocket.
+- **At scale:** Cookie cutter stamps whole cells, Combglomerates pave whole plots, and one button develops everything you own.
+- **Also:** four seasons, 16 bees to hire and breed, waggle dances to read, candles, acquisitions, badges and secret badges.
+
+## Files
+
+| File | What is in it |
+| --- | --- |
+| `js/data.js` | All content, prices and jokes |
+| `js/geo.js` | Planet generation: hex sphere, biomes, plots |
+| `js/sim.js` | The rules. No drawing, so it can run headlessly |
+| `js/kit.js`, `js/models.js` | 3D building blocks and every model |
+| `js/view.js` | Planets, camera, arms, bees |
+| `js/house.js` | The scraping and spinning bench |
+| `js/dance.js` | Waggle dance mini-game |
+| `js/ui.js`, `js/main.js` | Menus, input, saving |
+| `tools/balance.cjs` | A bot that plays and prints the pacing: `node tools/balance.cjs 3` |
+
+three.js r160 is bundled in `vendor/` under its MIT licence.
