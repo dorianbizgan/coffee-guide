@@ -59,10 +59,10 @@ const SIM = (() => {
   function stat(p, b) {
     if (b._s) return b._s; const k = K[b.k], B = b.t === undefined ? {} : bio(p, b.t), u = b.up || {}, s = { speed: B.speed || 1, range: k.range ? k.range + (B.range || 0) : 0, carry: k.carry || 0, value: k.mul || 1, cap: b.k === 'hive' ? 2 : k.tray || 8, pot: 1, yield: 1 };
     for (const id in u) { const n = NODE[b.k][id]; if (!n || !u[id]) continue; if (n.cap) { for (const q of ['speed', 'carry', 'value', 'pot', 'yield']) if (n[q]) s[q] *= n[q]; if (n.tray) s.cap *= n.tray; if (n.range) s.range += n.range; if (n.world) s.world = 1; } else if (id === 'range' || id === 'cap' || id === 'carry') s[id] += n.x * u[id]; else s[id] *= 1 + n.x * u[id]; }
-    if (b.k === 'hive') { s.speed = s.speed === undefined ? 1 : s.speed / (B.speed || 1); s.heat = S.pl[p].b.some(h => h.k === 'heat' && GEO.within(G(p), h.t, stat(p, h).range).includes(b.t)); s.fill = s.heat ? Math.max(1, B.fill) : B.fill; s.bv = B.value; s.season = B.home;
-      const hq = S.hx.glass && S.pl[p].b.find(h => h.k === 'hq'); if (hq && GEO.within(G(p), hq.t, 2).includes(b.t)) s.speed *= 1 + .3 * S.hx.glass;
-      if (PL[p].space) { const a = air(p); let gl = 0; for (const h of S.pl[p].b) if (h.k === 'glass' && GEO.within(G(p), h.t, stat(p, h).range).includes(b.t)) gl = Math.max(gl, stat(p, h).pot); s.dome = gl; s.air = Math.max(gl ? gl + (B.green ? .3 : 0) : 0, B.green ? 1 : a.air); s.fill *= s.air * (a.fill || 1); s.bv *= a.value || 1; } }
-    if (b.k === 'solar') s.pot *= B.sun || 1; else if (k.moves || k.makes || b.k === 'smoke' || b.k === 'push') { let sun = 0; for (const h of S.pl[p].b) if (h.k === 'solar' && GEO.within(G(p), h.t, stat(p, h).range).includes(b.t)) sun = Math.max(sun, stat(p, h).pot); s.sun = sun; s.speed *= 1 + .25 * sun; }
+    if (b.k === 'hive') { s.speed = s.speed === undefined ? 1 : s.speed / (B.speed || 1); s.heat = S.pl[p].b.some(h => h.k === 'heat' && covers(p, h, stat(p, h).range, b)); s.fill = s.heat ? Math.max(1, B.fill) : B.fill; s.bv = B.value; s.season = B.home;
+      const hq = S.hx.glass && S.pl[p].b.find(h => h.k === 'hq'); if (hq && covers(p, hq, 2, b)) s.speed *= 1 + .3 * S.hx.glass;
+      if (PL[p].space) { const a = air(p); let gl = 0; for (const h of S.pl[p].b) if (h.k === 'glass' && covers(p, h, stat(p, h).range, b)) gl = Math.max(gl, stat(p, h).pot); s.dome = gl; s.air = Math.max(gl ? gl + (B.green ? .3 : 0) : 0, B.green ? 1 : a.air); s.fill *= s.air * (a.fill || 1); s.bv *= a.value || 1; } }
+    if (b.k === 'solar') s.pot *= B.sun || 1; else if (k.moves || k.makes || b.k === 'smoke' || b.k === 'push') { let sun = 0; for (const h of S.pl[p].b) if (h.k === 'solar' && covers(p, h, stat(p, h).range, b)) sun = Math.max(sun, stat(p, h).pot); s.sun = sun; s.speed *= 1 + .25 * sun; }
     if (b.k === 'dock') s.value *= B.sell || 1; return b._s = s;
   }
   const seasonFill = (p, s) => !PL[p].seasons || s.heat ? 1 : inSeason('winter') ? .5 : 1;
@@ -73,10 +73,10 @@ const SIM = (() => {
 
   /* ---- topology: who can reach whom ---- */
   function rewire(p) {
-    const q = S.pl[p], g = G(p); q._at = {}; q._id = {}; for (const b of q.b) { delete b._s; delete b._done; if (b.t !== undefined) q._at[b.t] = b; q._id[b.id] = b; }
+    const q = S.pl[p], g = G(p); q._at = {}; q._id = {}; for (const b of q.b) { delete b._s; delete b._done; if (b.t !== undefined) for (const c of cells(b)) q._at[c] = b; q._id[b.id] = b; }
     q._own = new Set(q.own); q._hives = q.b.filter(b => b.k === 'hive'); q._make = q.b.filter(b => K[b.k].makes); q._arms = q.b.filter(b => K[b.k].moves || b.k === 'smoke' || b.k === 'push'); q._labs = q.b.filter(b => b.k === 'lab'); q._lines = q.b.filter(b => b.k === 'line'); q._t = new Set(q.terra);
-    const hq = q.b.find(b => b.k === 'hq'), N = q._nest = q._nest || []; N.length = Math.min(N.length, S.hx.nest); while (N.length < S.hx.nest) N.push({ id: 'n' + N.length, k: 'nest', job: null, p: 0 }); if (hq) for (const a of N) { delete a._s; a.t = hq.t; q._arms.push(a); } // the house's own drones
-    for (const a of q._arms) { const near = GEO.within(g, a.t, stat(p, a).range).map(t => q._at[t]).filter(Boolean); if (a.k === 'nest') near.unshift(hq); a._src = near.filter(b => b.k === 'hive' || K[b.k].makes && !SINK[K[b.k].makes[1]]); a._dst = near.filter(b => b.k === 'hq' || K[b.k].makes); a._hv = near.filter(b => b.k === 'hive'); if (a.job && (!q._id[a.job.a] || a.job.b && !q._id[a.job.b])) { a.job = null; } }
+    const hq = q.b.find(b => b.k === 'hq'), N = q._nest = q._nest || []; N.length = Math.min(N.length, S.hx.nest); while (N.length < S.hx.nest) N.push({ id: 'n' + N.length, k: 'nest', job: null, p: 0 }); if (hq) for (const a of N) { delete a._s; a.t = hq.t; a.x = hq.x; q._arms.push(a); } // the house's own drones
+    for (const a of q._arms) { const near = [...new Set(reach(p, a, stat(p, a).range).map(t => q._at[t]).filter(Boolean))]; if (a.k === 'nest') near.unshift(hq); a._src = near.filter(b => b.k === 'hive' || K[b.k].makes && !SINK[K[b.k].makes[1]]); a._dst = near.filter(b => b.k === 'hq' || K[b.k].makes); a._hv = near.filter(b => b.k === 'hive'); if (a.job && (!q._id[a.job.a] || a.job.b && !q._id[a.job.b])) { a.job = null; } }
     q.b = q.b.filter(b => b.k !== 'line' || q._id[b.a] && q._id[b.b]); q._lines = q.b.filter(b => b.k === 'line');
     counts = {}; S.pl.forEach(r => r.b.forEach(b => counts[b.k] = (counts[b.k] || 0) + 1)); q._est = null; q._ver = (q._ver || 0) + 1; calc(); emit('wire', p);
   }
@@ -118,7 +118,7 @@ const SIM = (() => {
     if (k.makes[1] === 'cash') { const c = v * M.price * Math.max(1, demand()); earn(c); got += c; S.st.auto += n; S.st.sales++; b._sold = S.t; emit('dock', { p, b, c }); } else { let m = n; if (k.makes[1] === 'comb') { if (M.twice) for (let i = 0; i < n; i++) if (Math.random() < M.twice) m++; frames(n); S.wax += .3 * n; } b.o.n += n; b.o.v += v * m / n; }
   }
   function dead(p, b, s = stat(p, b)) { // the nearest tile this terraformer can still bring to life
-    if (!alive(p, b.t)) return b.t; const g = G(p), near = GEO.within(g, b.t, s.range).find(t => !alive(p, t)); if (near !== undefined) return near; if (!s.world) return -1;
+    const g = G(p), near = [...cells(b), ...reach(p, b, s.range)].find(t => !alive(p, t)); if (near !== undefined) return near; if (!s.world) return -1;
     const o = g.tiles[b.t].p; let best = -1, bd = -2; for (const T of g.tiles) { const d = T.p[0] * o[0] + T.p[1] * o[1] + T.p[2] * o[2]; if (d > bd && !alive(p, T.i)) { bd = d; best = T.i; } } return best;
   }
   function estatesGrow(p, dt) { // tall Combglomerates green their own plot
@@ -132,10 +132,10 @@ const SIM = (() => {
   const estateCost = (p, i) => { const l = S.pl[p].est[i] || 0; return Math.ceil(estateBase(p, i, 1) * (l ? 420 * Math.pow(2.5, l) : 1900 * Math.pow(1.13, estates())) * M.cost); };
 
   /* ---- prices ---- */
-  const scale = p => p ? PL[p].v / PL[0].v * .7 : 1, onPlanet = (p, k) => S.pl[p].b.reduce((a, b) => a + (b.k === k), 0);
+  const scale = p => PL[p].gear || 1, onPlanet = (p, k) => S.pl[p].b.reduce((a, b) => a + (b.k === k), 0);
   const kindCost = (k, p = S.cur, extra = 0) => Math.ceil(K[k].base * Math.pow(K[k].g, Math.max(0, onPlanet(p, k) + extra - (k === 'hive' ? 1 : 0))) * scale(p) * (k === 'hive' ? M.cost : 1));
   const nodeCost = (p, b, id) => { const n = NODE[b.k][id], l = (b.up && b.up[id]) || 0; if (b.k === 'hq') return Math.ceil(n.base * Math.pow(3.1, S.rb[id])); return Math.ceil(Math.max(40, K[b.k].base * 1.6) * n.k * Math.pow(2.3, l) * scale(p)); };
-  const plotCost = (p, i) => { const g = G(p), q = g.plots[i]; return Math.ceil(PL[p].v * 26 * Math.pow(p ? 1.2 : 1.135, S.pl[p].own.length - 1) * (.8 + q.far * .1) * (q.main === 'ocean' ? .6 : 1)); };
+  const plotCost = (p, i) => { const g = G(p), q = g.plots[i]; return Math.ceil((PL[p].plot || PL[p].v * 26) * Math.pow(p ? 1.13 : 1.135, S.pl[p].own.length - 1) * (.8 + q.far * .1) * (q.main === 'ocean' ? .6 : 1)); };
   const toolCost = id => Math.ceil(TOOL[id].base * Math.pow(TOOL[id].k, S.up[id]) * (1 - .07 * S.hx.office)), ROOM = Object.fromEntries(DATA.rooms.map(r => [r.id, r])), roomCost = id => Math.ceil(ROOM[id].base * Math.pow(ROOM[id].k, S.hx[id])), candleCost = () => Math.round(18 * Math.pow(1.18, Math.min(30, plotsOwned() - 1)));
   const combCost = () => DATA.comb.base * Math.pow(DATA.comb.k, S.comb), beeCost = id => BEE[id].buy !== undefined ? BEE[id].buy : 0, beeLevelCost = id => Math.round(BEE[id].tier * 3 * Math.pow(1.9, S.bees[id] - 1));
   const forSale = p => { const g = G(p), q = S.pl[p], s = new Set(); q.own.forEach(i => g.plots[i].nb.forEach(j => { if (!q._own.has(j)) s.add(j); })); return [...s]; };
@@ -149,7 +149,20 @@ const SIM = (() => {
   function addBuff(id, secs) { S.buffs[id] = Math.max(S.t, S.buffs[id] || 0) + secs; calc(); emit('buff', id); }
 
   /* ---- building ---- */
-  function why(k, t, p = S.cur, moving) { // a reason you cannot, or ''
+  /* ---- footprints: some buildings stand on 2, 3 or 7 hexagons. t is the tile you tapped, x the others ---- */
+  const cells = b => b.x ? [b.t, ...b.x] : [b.t], sizeOf = k => K[k].size || 1;
+  function ring(g, t) { // neighbours in order round the tile
+    g._ring = g._ring || {}; if (g._ring[t]) return g._ring[t]; const u = g.tiles[t].p, e = GEO.tangent(u), f = GEO.cross(u, e); return g._ring[t] = g.nb[t].map(j => [Math.atan2(GEO.dot(g.tiles[j].p, f), GEO.dot(g.tiles[j].p, e)), j]).sort((a, b) => a[0] - b[0]).map(a => a[1]);
+  }
+  function foot(k, t, p = S.cur, moving, rot = 0, n = sizeOf(k)) { // the tiles it would take, or null. rot picks between the ways it fits
+    if (n === 1) return [t]; const g = G(p), R = ring(g, t), ok = j => !whyTile(k, j, p, moving), L = []; if (!ok(t)) return null; if (n === 7) return R.every(ok) ? [t, ...R] : null;
+    R.forEach((j, i) => { const c = n === 2 ? [t, j] : [t, j, R[(i + 1) % R.length]]; if (c.every(ok)) { const h = c.map(x => g.tiles[x].h); L.push([Math.max(...h) - Math.min(...h), c]); } }); if (!L.length) return null; L.sort((a, b) => a[0] - b[0]); return L[rot % L.length][1]; // level ground first
+  }
+  function reach(p, b, r) { const g = G(p); if (!b.x) return GEO.within(g, b.t, r); const own = new Set(cells(b)), out = new Set(); cells(b).forEach(c => GEO.within(g, c, r).forEach(t => own.has(t) || out.add(t))); return [...out]; }
+  const covers = (p, h, r, b) => cells(h).some(c => cells(b).some(d => c === d || GEO.within(G(p), c, r).includes(d))), apart = (p, a, b) => Math.min(...cells(a).flatMap(c => cells(b).map(d => GEO.steps(G(p), c, d, 12))));
+  function growHouse(p, n) { const q = S.pl[p], b = q.b.find(x => x.k === 'hq'); if (!b || cells(b).length >= n) return; for (const t of cells(b)) { const f = foot('hq', t, p, b, 0, n); if (f && cells(b).every(c => f.includes(c))) { b.t = t; b.x = f.filter(x => x !== t); return rewire(p); } } }
+  function why(k, t, p = S.cur, moving) { return whyTile(k, t, p, moving) || (foot(k, t, p, moving) ? '' : `Needs ${sizeOf(k)} free tiles together`); }
+  function whyTile(k, t, p = S.cur, moving) { // a reason you cannot, or ''
     const g = G(p), q = S.pl[p], T = g.tiles[t], B = bio(p, t); if (K[k].space && !PL[p].space) return 'Only works in space'; if (!q._own.has(T.plot)) return 'Not your land yet'; if (q.est[T.plot]) return 'That is a Combglomerate'; if (q._at[t] && q._at[t] !== moving) return 'Taken'; if (B.water && !S.up.offshore) return 'Needs Offshore accounts, in the Office'; if (k === 'hive' && B.nohive) return `No hives in ${B.name.toLowerCase()}`; return '';
   }
   function add(p, k, t) { const b = { id: S.nid++, k, t }; if (k === 'hive') Object.assign(b, { f: .2, r: 0, m: 0, c: 0 }); if (K[k].makes) { b.i = pool(); b.o = SINK[K[k].makes[1]] ? null : pool(); } S.pl[p].b.push(b); return b; }
@@ -166,10 +179,10 @@ const SIM = (() => {
     pour(id) { if (id !== 'raw' && !S.forms[id]) return false; S.form = id; calc(); return true; },
     craveUp() { const c = craveCost(); if (S.crave >= 6 || S.sci < c) return false; S.sci -= c; S.crave++; calc(); emit('crave', S.crave); return true; },
     craveDown() { if (!S.crave) return false; S.crave--; calc(); return true; },
-    room(id) { if (S.hx[id] >= ROOM[id].max || !pay(roomCost(id))) return false; const a = stage(); S.hx[id]++; S.pl.forEach((q, p) => q.open && rewire(p)); emit('room', { id, stage: stage(), up: stage() > a }); return true; },
-    place(k, t) { const p = S.cur; if (!unlocked(k)) return 'Own more land first'; const w = why(k, t); if (w) return w; if (!pay(kindCost(k))) return 'Not enough cash'; const b = add(p, k, t); rewire(p); emit('built', { p, b }); return b; },
-    line(a, b) { const p = S.cur, A = byId(p, a), B = byId(p, b); if (!A || !B || A === B) return 'Pick two different buildings'; const ty = outType(A); if (!ty) return 'Nothing comes out of that one'; if (!(B.k === 'hq' && ty !== 'ice' || K[B.k].makes && K[B.k].makes[0] === ty)) return `${K[B.k].name} does not take ${DATA.items[ty]}`; const len = GEO.steps(G(p), A.t, B.t); if (len > DATA.LINE_MAX) return 'Too far: 6 tiles max'; if (S.pl[p]._lines.some(l => l.a === a && l.b === b)) return 'Already connected'; if (!pay(kindCost('line') * len)) return 'Not enough cash'; const l = { id: S.nid++, k: 'line', a, b, len, q: [] }; S.pl[p].b.push(l); rewire(p); emit('built', { p, b: l }); return l; },
-    move(id, t) { const p = S.cur, b = byId(p, id); if (!b) return 'Gone'; const w = why(b.k, t, p, b); if (w) return w; b.t = t; b.job = null; idle(p); S.pl[p].b = S.pl[p].b.filter(l => { if (l.k !== 'line' || l.a !== id && l.b !== id) return true; l.len = GEO.steps(G(p), byId(p, l.a).t, byId(p, l.b).t); return l.len <= DATA.LINE_MAX; }); rewire(p); emit('built', { p, b }); return b; },
+    room(id) { if (S.hx[id] >= ROOM[id].max || !pay(roomCost(id))) return false; const a = stage(); S.hx[id]++; S.pl.forEach((q, p) => { if (!q.open) return; growHouse(p, stage() > 3 ? 7 : 3); rewire(p); }); emit('room', { id, stage: stage(), up: stage() > a }); return true; },
+    place(k, t, rot) { const p = S.cur; if (!unlocked(k)) return 'Own more land first'; const w = why(k, t); if (w) return w; if (!pay(kindCost(k))) return 'Not enough cash'; const f = foot(k, t, p, null, rot), b = add(p, k, t); if (f.length > 1) b.x = f.slice(1); rewire(p); emit('built', { p, b }); return b; },
+    line(a, b) { const p = S.cur, A = byId(p, a), B = byId(p, b); if (!A || !B || A === B) return 'Pick two different buildings'; const ty = outType(A); if (!ty) return 'Nothing comes out of that one'; if (!(B.k === 'hq' && ty !== 'ice' || K[B.k].makes && K[B.k].makes[0] === ty)) return `${K[B.k].name} does not take ${DATA.items[ty]}`; const len = apart(p, A, B); if (len > DATA.LINE_MAX) return 'Too far: 6 tiles max'; if (S.pl[p]._lines.some(l => l.a === a && l.b === b)) return 'Already connected'; if (!pay(kindCost('line') * len)) return 'Not enough cash'; const l = { id: S.nid++, k: 'line', a, b, len, q: [] }; S.pl[p].b.push(l); rewire(p); emit('built', { p, b: l }); return l; },
+    move(id, t, rot) { const p = S.cur, b = byId(p, id); if (!b) return 'Gone'; const w = why(b.k, t, p, b); if (w) return w; const f = foot(b.k, t, p, b, rot, cells(b).length) || foot(b.k, t, p, b, rot); b.t = t; if (f.length > 1) b.x = f.slice(1); else delete b.x; b.job = null; idle(p); S.pl[p].b = S.pl[p].b.filter(l => { if (l.k !== 'line' || l.a !== id && l.b !== id) return true; l.len = apart(p, byId(p, l.a), byId(p, l.b)); return l.len <= DATA.LINE_MAX; }); rewire(p); emit('built', { p, b }); return b; },
     refund(p, b) { let v = b.k === 'line' ? kindCost('line', p, -1) * b.len : kindCost(b.k, p, -1); if (b.up) for (const id in b.up) { const l = b.up[id]; for (let i = 0; i < l; i++) v += nodeCost(p, { ...b, up: { [id]: i } }, id); } return Math.floor(v * .7); },
     remove(id, p = S.cur) { const b = byId(p, id); if (!b || b.k === 'hq') return false; const v = build.refund(p, b); S.cash += v; S.pl[p].b = S.pl[p].b.filter(x => x !== b); idle(p); rewire(p); emit('sold', v); return true; },
     up(id, node, all) { const p = S.cur, b = byId(p, id); if (!b) return false; if (b.k === 'hq') { if (S.rb[node] >= 8 || !pay(nodeCost(p, b, node))) return false; S.rb[node]++; emit('up', { p, b }); return true; }
@@ -182,9 +195,9 @@ const SIM = (() => {
     cell(t) { const plan = build.cellPlan(t); if (!plan) return 'Needs 6 free tiles round it'; if (!pay(build.cellCost(plan))) return 'Not enough cash'; plan.forEach(([k, j]) => add(S.cur, k, j)); S.st.cells++; rewire(S.cur); emit('cell', { t, plan }); return true; },
     plot(i, p = S.cur) { if (S.pl[p]._own.has(i) || !forSale(p).includes(i) || !pay(plotCost(p, i))) return false; S.pl[p].own.push(i); rewire(p); emit('plot', { p, i }); return true; },
     plots(list, p = S.cur) { let n = 0; for (const i of list) if (build.plot(i, p)) n++; return n; }, // buy a swath of land in one go
-    estates(budget = S.cash) { const p = S.cur, q = S.pl[p]; let n = 0; for (let k = 0; k < 400; k++) { let b = null; for (const i of q.own) { if (i === G(p).home || (q.est[i] || 0) >= DATA.ESTATE_MAX) continue; const has = q.b.some(x => x.t !== undefined && G(p).tiles[x.t].plot === i); if (!q.est[i] && has) continue; const c = estateCost(p, i); if (!b || c < b[0]) b = [c, i]; } if (!b || b[0] > budget || b[0] > S.cash) break; budget -= b[0]; if (!build.estate(b[1])) break; n++; } return n; }, // cheapest first, never over a plot you built on by hand
+    estates(budget = S.cash) { const p = S.cur, q = S.pl[p]; let n = 0; for (let k = 0; k < 400; k++) { let b = null; for (const i of q.own) { if (i === G(p).home || (q.est[i] || 0) >= DATA.ESTATE_MAX) continue; const has = q.b.some(x => x.t !== undefined && cells(x).some(c => G(p).tiles[c].plot === i)); if (!q.est[i] && has) continue; const c = estateCost(p, i); if (!b || c < b[0]) b = [c, i]; } if (!b || b[0] > budget || b[0] > S.cash) break; budget -= b[0]; if (!build.estate(b[1])) break; n++; } return n; }, // cheapest first, never over a plot you built on by hand
     cells(i) { let n = 0; const p = S.cur; for (const t of G(p).plots[i].tiles) { const pl = build.cellPlan(t); if (pl && S.cash >= build.cellCost(pl)) { if (build.cell(t) === true) n++; } } return n; },
-    estate(i) { const p = S.cur, q = S.pl[p]; if (!q._own.has(i) || i === G(p).home || (q.est[i] || 0) >= DATA.ESTATE_MAX || !bulkOpen('estate')) return false; const c = estateCost(p, i); if (!pay(c)) return false; if (!q.est[i]) { const inside = q.b.filter(b => b.t !== undefined && G(p).tiles[b.t].plot === i); inside.forEach(b => build.remove(b.id, p)); q.est[i] = 1; } else q.est[i]++; rewire(p); emit('estate', { p, i }); return true; },
+    estate(i) { const p = S.cur, q = S.pl[p]; if (!q._own.has(i) || i === G(p).home || (q.est[i] || 0) >= DATA.ESTATE_MAX || !bulkOpen('estate')) return false; const c = estateCost(p, i); if (!pay(c)) return false; if (!q.est[i]) { const inside = q.b.filter(b => b.t !== undefined && cells(b).some(c => G(p).tiles[c].plot === i)); inside.forEach(b => build.remove(b.id, p)); q.est[i] = 1; } else q.est[i]++; rewire(p); emit('estate', { p, i }); return true; },
     planet(i) { if (S.pl[i].open || i && !ownsAll(i - 1) || !pay(PL[i].open)) return false; openPlanet(i); S.cur = i; calc(); emit('planet', i); return true; },
     tool(id) { if (S.up[id] >= TOOL[id].max || !pay(toolCost(id))) return false; S.up[id]++; calc(); emit('tool', id); return true; },
     deal(id) { const i = DATA.deals.findIndex(d => d.id === id), d = DATA.deals[i]; if (S.deals[id] || (i && !S.deals[DATA.deals[i - 1].id]) || !pay(d.cost)) return false; S.deals[id] = 1; calc(); emit('deal', d); return true; },
@@ -194,7 +207,7 @@ const SIM = (() => {
     beeLevel(id) { const c = beeLevelCost(id); if (S.bees[id] >= DATA.BEE_MAX || S.jelly < c) return false; S.jelly -= c; S.bees[id]++; calc(); emit('team'); return true; },
   };
   function canUp(p, b, id) { const n = NODE[b.k][id], l = (b.up && b.up[id]) || 0; if (!n || l >= n.max) return false; if (n.cap) return points(b) >= DATA.CAP_POINTS && !DATA.trees[b.k].cap.some(c => b.up && b.up[c.id]); return true; }
-  function openPlanet(i) { const q = S.pl[i], g = G(i); q.open = true; q.own = [g.home]; q.b = []; q.est = {}; q.terra = []; q._t = null; add(i, 'hq', g.hq); const near = GEO.within(g, g.hq, 2).filter(t => !BIO[g.tiles[t].b].nohive && g.tiles[t].plot === g.home), h = near.find(t => GEO.steps(g, g.hq, t) === 2) || near[0]; const b = add(i, 'hive', h); b.r = 1; b.f = .5; if (PL[i].space) { const t = g.nb[h].find(t => t !== g.hq && g.tiles[t].plot === g.home && !g.nb[g.hq].includes(t)) || g.nb[h].find(t => t !== g.hq); add(i, 'glass', t); } rewire(i); }
+  function openPlanet(i) { const q = S.pl[i], g = G(i); q.open = true; q.own = [g.home]; q.b = []; q.est = {}; q.terra = []; q._t = null; q._own = new Set(q.own); q._at = {}; const H = add(i, 'hq', g.hq), f = foot('hq', g.hq, i); if (f) H.x = f.slice(1); const hc = cells(H), near = reach(i, H, 2).filter(t => !BIO[g.tiles[t].b].nohive && g.tiles[t].plot === g.home), h = near.find(t => !hc.some(c => g.nb[c].includes(t))) || near[0]; const b = add(i, 'hive', h); b.r = 1; b.f = .5; if (PL[i].space) { const t = g.nb[h].find(t => !hc.includes(t) && g.tiles[t].plot === g.home && !hc.some(c => g.nb[c].includes(t))) || g.nb[h].find(t => !hc.includes(t)); add(i, 'glass', t); } rewire(i); }
 
   /* ---- hands ---- */
   function pull(id) { const p = S.cur, h = byId(p, id); if (!h || h.r < 1) return false; if (S.rack.n >= rackMax()) { emit('full'); return false; } if (h.m >= 1 && !M.calm && !(h.c > 0)) { S.st.stung++; h.m = .7; S.art = Math.max(0, S.art - 1); calc(); emit('sting', h); return false; } const it = take(p, h, 1); S.rack.n++; S.rack.v += it.v; S.rack.p = p; if (!M.calm && !(h.c > 0)) h.m = Math.min(1, h.m + .34 * (G(p).tiles[h.t].b === 'swamp' ? 1.5 : 1)); if (inSeason('winter')) S.st.snow++; emit('pull', h); return true; }
@@ -255,12 +268,12 @@ const SIM = (() => {
   function away(secs) { const real = Math.min(secs, 8 * 3600), v = (S.rate || 0) * real * (real < 90 ? 1 : M.away); earn(v); S.pl.forEach((q, p) => q.open && q._hives.forEach(h => { h.r = Math.min(stat(p, h).cap, h.r + Math.floor(hiveRate(p, h) * real)); h.m = 0; })); return { secs, cash: v }; }
   function load(o) {
     S = Object.assign(fresh(), o && o.ver === 2 ? o : {}); for (const k of ['up', 'rb', 'st', 'set', 'order', 'deals', 'hx', 'forms']) S[k] = Object.assign(fresh()[k], S[k]); while (S.pl.length < PL.length) S.pl.push({ open: false, own: [], b: [], est: {}, terra: [] }); S.pl.forEach(q => { q.terra = q.terra || []; });
-    if (S.held) { S.rack.n++; S.rack.v += S.held.v; S.held = null; } if (!S.pl[0].open) openPlanet(0); S.pl.forEach((q, p) => { if (q.open) { q.b.forEach(b => { b.job = null; if (b.q) b.q = []; }); rewire(p); } }); R.gold = R.dance = R.bear = R.hear = null; R.rate = S.rate || 0; acc = { scrape: 0, spin: 0, sell: 0 }; crankAt = 0; calc(); return S;
+    if (S.held) { S.rack.n++; S.rack.v += S.held.v; S.held = null; } if (!S.pl[0].open) openPlanet(0); S.pl.forEach((q, p) => { if (q.open) { q.b.forEach(b => { b.job = null; if (b.q) b.q = []; }); rewire(p); growHouse(p, 3); } }); R.gold = R.dance = R.bear = R.hear = null; R.rate = S.rate || 0; acc = { scrape: 0, spin: 0, sell: 0 }; crankAt = 0; calc(); return S;
   }
   const save = () => JSON.stringify(S, (k, v) => k[0] === '_' ? undefined : v);
   load();
   return { get S() { return S; }, get M() { return M; }, G, R, T, on, emit, BEE, TOOL, NODE, fresh, load, save, tick, away, calc, buff, inSeason, count, plotsOwned, estates, biomesUsed, bestTree, points, placesOpen, spaceOpen, teamSize, effOf, demand, at, byId,
-    stat, frameValue, hiveRate, makeRate, armSecs, room, outType, estateRate, estateCost, kindCost, nodeCost, plotCost, toolCost, candleCost, combCost, beeCost, beeLevelCost, breedCost, forSale, ownsAll, unlocked, bulkOpen, why, canUp, build, pull, smoke, takeFrame, handScraped, drum, crank, get crankAt() { return crankAt; },
+    stat, frameValue, hiveRate, makeRate, armSecs, room, outType, estateRate, estateCost, kindCost, nodeCost, plotCost, toolCost, candleCost, combCost, beeCost, beeLevelCost, breedCost, forSale, ownsAll, unlocked, bulkOpen, why, foot, cells, reach, covers, sizeOf, canUp, build, pull, smoke, takeFrame, handScraped, drum, crank, get crankAt() { return crankAt; },
     rackCount: () => S.rack.n, rackMax, FORM, formCost, craveCost, sciRate, labRate, fine, answer, rooms, stage, roomCost, bio, alive, green, greenest, air, terraform, dead, sell, tankWorth, robotRate, toggleTeam, breed, pairKey, childOf, badge, jelly, earn, goldCatch, danceDone, bearHit, bearEats };
 })();
 function fmt(n) {

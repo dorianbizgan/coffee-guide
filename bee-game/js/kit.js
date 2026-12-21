@@ -6,6 +6,17 @@ const ease = t => t < .5 ? 2 * t * t : 1 - 2 * (1 - t) * (1 - t), damp = (a, b, 
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
 function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
+/* FINE.on: smooth curves and bevelled edges. Far-off copies of the same model are built with it off. */
+const FINE = { on: true };
+function tubeGeo(a, b, h, seg, flat) { // a cylinder or cone with chamfered rims; flat = crisp sides, for hexagons
+  const pos = [], nor = [], idx = [], c = Math.min(.022, h * .22, Math.max(a, b) * .18), H = h / 2, sl = Math.atan2(b - a, h), ny = Math.sin(sl), nr = Math.cos(sl), R = [];
+  const ta = a > c * 1.5, tb = b > c * 1.5, sq = Math.SQRT1_2; if (ta) R.push([0, H, 0, 1], [a - c, H, 0, 1], [a - c, H, .25, .97], [a, H - c, .97, .25]); if (tb && ta) R.push([a, H - c, nr, ny], [b, -H + c, nr, ny]); else if (ta) R.push([a, H - c, nr, ny], [b, -H, nr, ny]); else R.push([a, H, nr, ny], [b, tb ? -H + c : -H, nr, ny]); if (tb) R.push([b, -H + c, .97, -.25], [b - c, -H, .25, -.97], [b - c, -H, 0, -1], [0, -H, 0, -1]);
+  const bands = []; let i = 0; if (ta) bands.push([0, 1], [2, 3], [4, 5]), i = 6; else bands.push([0, 1]), i = 2; if (tb) bands.push([i, i + 1], [i + 2, i + 3]);
+  for (const [p, q] of bands) for (let k = 0; k < seg; k++) { const t0 = k / seg * TAU, t1 = (k + 1) / seg * TAU, m = (t0 + t1) / 2, P = R[p], Q = R[q], v = (r, t) => { pos.push(Math.sin(t) * r[0], r[1], Math.cos(t) * r[0]); const n = flat ? m : t; nor.push(Math.sin(n) * r[2], r[3], Math.cos(n) * r[2]); }; if (Q[0] > 1e-6) { v(P, t0); v(Q, t0); v(Q, t1); } if (P[0] > 1e-6) { v(P, t0); v(Q, t1); v(P, t1); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); return g;
+}
+const segs = (n, r) => !FINE.on ? n : n <= 6 && r > .13 ? n : r < .03 ? Math.max(n, 8) : r < .1 ? Math.max(14, n) : Math.min(48, Math.max(24, Math.round(n * 1.8)));
+
 class Build {
   constructor() { this.p = []; this.n = []; this.c = []; this.m = new THREE.Matrix4(); }
   geo(g, col, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = sx, sz = sx) {
@@ -21,13 +32,13 @@ class Build {
     }
     return this;
   }
-  box(w, h, d, col, x, y, z, rx, ry, rz) { return this.geo(new THREE.BoxGeometry(w, h, d), col, x, y, z, rx, ry, rz); }
-  rbox(w, h, d, r, col, x, y, z, rx, ry, rz) { return this.geo(rboxGeo(w, h, d, r), col, x, y, z, rx, ry, rz); }
-  cyl(a, b, h, seg, col, x, y, z, rx, ry, rz) { return this.geo(new THREE.CylinderGeometry(a, b, h, seg), col, x, y, z, rx, ry, rz); }
-  cone(r, h, seg, col, x, y, z, rx, ry, rz) { return this.geo(new THREE.ConeGeometry(r, h, seg), col, x, y, z, rx, ry, rz); }
-  sph(r, col, x, y, z, sx = 1, sy = 1, sz = 1, seg = 12) { return this.geo(new THREE.SphereGeometry(r, seg, Math.ceil(seg * .7)), col, x, y, z, 0, 0, 0, sx, sy, sz); }
-  ico(r, det, col, x, y, z, sx, sy, sz, ry = 0) { return this.geo(new THREE.IcosahedronGeometry(r, det), col, x, y, z, 0, ry, 0, sx, sy, sz); }
-  tor(R, r, col, x, y, z, rx = Math.PI / 2, ry = 0, rz = 0, seg = 24, arc = TAU) { return this.geo(new THREE.TorusGeometry(R, r, 8, seg, arc), col, x, y, z, rx, ry, rz); }
+  box(w, h, d, col, x, y, z, rx, ry, rz) { const m = Math.min(w, h, d); return this.geo(FINE.on && m > .035 ? rboxGeo(w, h, d, Math.min(.02, m * .22), 3) : new THREE.BoxGeometry(w, h, d), col, x, y, z, rx, ry, rz); }
+  rbox(w, h, d, r, col, x, y, z, rx, ry, rz) { return this.geo(rboxGeo(w, h, d, r, FINE.on && r > .015 ? 7 : 3), col, x, y, z, rx, ry, rz); }
+  cyl(a, b, h, seg, col, x, y, z, rx, ry, rz) { return this.geo(FINE.on ? tubeGeo(a, b, h, segs(seg, Math.max(a, b)), segs(seg, Math.max(a, b)) < 9 && Math.max(a, b) > .1) : new THREE.CylinderGeometry(a, b, h, seg), col, x, y, z, rx, ry, rz); }
+  cone(r, h, seg, col, x, y, z, rx, ry, rz) { return this.geo(FINE.on ? tubeGeo(.0001, r, h, segs(seg, r), segs(seg, r) < 9 && r > .1) : new THREE.ConeGeometry(r, h, seg), col, x, y, z, rx, ry, rz); }
+  sph(r, col, x, y, z, sx = 1, sy = 1, sz = 1, seg = 12) { const w = Math.max(sx, sy, sz) * r; if (FINE.on) seg = w < .04 ? Math.max(seg, 8) : w < .12 ? Math.max(seg, 16) : Math.min(40, Math.max(26, seg * 2)); return this.geo(new THREE.SphereGeometry(r, seg, Math.ceil(seg * .7)), col, x, y, z, 0, 0, 0, sx, sy, sz); }
+  ico(r, det, col, x, y, z, sx, sy, sz, ry = 0) { return this.geo(new THREE.IcosahedronGeometry(r, FINE.on && det ? det + 2 : det), col, x, y, z, 0, ry, 0, sx, sy, sz); }
+  tor(R, r, col, x, y, z, rx = Math.PI / 2, ry = 0, rz = 0, seg = 24, arc = TAU) { return this.geo(new THREE.TorusGeometry(R, r, FINE.on ? r > .03 ? 14 : 10 : 8, FINE.on && seg > 6 ? Math.min(64, Math.round(seg * 1.7)) : seg, arc), col, x, y, z, rx, ry, rz); }
   merge(b, x = 0, y = 0, z = 0, ry = 0, s = 1) {
     const c = Math.cos(ry), t = Math.sin(ry);
     for (let i = 0; i < b.p.length; i += 3) {
@@ -43,12 +54,12 @@ class Build {
   }
   mesh(mat = MAT.std, cast = true) { const m = new THREE.Mesh(this.done(), mat); m.castShadow = cast; m.receiveShadow = true; return m; }
 }
-function rboxGeo(w, h, d, r) { // a box with one soft bevel
-  const g = new THREE.BoxGeometry(1, 1, 1, 3, 3, 3), P = g.attributes.position, N = g.attributes.normal, H = [w / 2, h / 2, d / 2], q = [0, 0, 0], n = V3();
+function rboxGeo(w, h, d, r, S = 3) { // a box with a soft bevel, S strips across each side
+  const g = new THREE.BoxGeometry(1, 1, 1, S, S, S), P = g.attributes.position, N = g.attributes.normal, H = [w / 2, h / 2, d / 2], q = [0, 0, 0], n = V3();
   r = Math.min(r, H[0], H[1], H[2]);
   for (let i = 0; i < P.count; i++) {
     const a = [P.getX(i), P.getY(i), P.getZ(i)], o = V3();
-    a.forEach((v, k) => { const s = Math.sign(v), inner = H[k] - r; q[k] = s * inner; o.setComponent(k, Math.abs(v) > .4 ? s : 0); });
+    a.forEach((v, k) => { const s = Math.sign(v) || 1, inner = H[k] - r, m = (S - 1) / 2; q[k] = s * inner; o.setComponent(k, S === 3 ? Math.abs(v) > .4 ? s : 0 : s * Math.tan(clamp((Math.abs(v) * S - .5) / m) * Math.PI / 4)); });
     n.copy(o).normalize(); P.setXYZ(i, q[0] + n.x * r, q[1] + n.y * r, q[2] + n.z * r); N.setXYZ(i, n.x, n.y, n.z);
   }
   return g;
@@ -71,8 +82,30 @@ function initKit(renderer) {
   MAT.glow = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
   MAT.glass = new THREE.MeshPhysicalMaterial({ envMap: env, envMapIntensity: 1.5, color: '#eafaff', roughness: .04, metalness: 0, transparent: true, opacity: .22, clearcoat: 1, depthWrite: false, side: THREE.DoubleSide });
   MAT.honey = new THREE.MeshPhysicalMaterial({ envMap: env, envMapIntensity: 1.15, color: '#ffa000', roughness: .12, clearcoat: 1, clearcoatRoughness: .04, emissive: '#d96a00', emissiveIntensity: .30, transparent: true, opacity: .95 });
+  MAT.land = landMat(); MAT.grass = grassMat();
   MAT.wing = new THREE.MeshStandardMaterial({ envMap: env, color: '#eef9ff', roughness: .2, transparent: true, opacity: .6, side: THREE.DoubleSide, depthWrite: false });
 }
+/* ground: grain and mottling on land, moving ripples and a line of foam on water */
+const GROUND = { time: { value: 0 } };
+function landMat() {
+  const m = new THREE.MeshStandardMaterial({ envMap: MAT.env, envMapIntensity: .4, vertexColors: true, roughness: .93 });
+  m.onBeforeCompile = s => {
+    s.uniforms.uT = GROUND.time; s.vertexShader = 'attribute vec2 aw;varying vec2 vW;varying vec3 vP;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=aw;vP=position;');
+    s.fragmentShader = `uniform float uT;varying vec2 vW;varying vec3 vP;
+      float h3(vec3 p){p=fract(p*.3183099+vec3(.1,.2,.3));p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+      float n3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}
+      float wv(vec3 p){return n3(p*1.5+vec3(uT*.35,0.,uT*.2))*.6+n3(p*3.4-vec3(0.,uT*.55,uT*.25))*.4;}
+      ` + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      float far=smoothstep(26.,70.,length(vViewPosition)),wet=step(.5,vW.x);
+      if(wet<.5){float a=n3(vP*.9),b=n3(vP*3.1),c=n3(vP*15.);diffuseColor.rgb*=1.+((a-.5)*.2+(b-.5)*.16)+(c-.5)*.24*(1.-far);}
+      else{float w=wv(vP),f=smoothstep(.72,.9,vW.y+(n3(vP*4.+uT*.3)-.5)*.3+sin(uT*1.1+vP.x*2.)*.03);diffuseColor.rgb*=.72+w*.62;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.95,1.),f*.75*(1.-far*.6));}`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nif(wet>.5)roughnessFactor=mix(.16,.45,far);')
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      {float e=.05,g0,k;vec3 q=vP,g;if(wet>.5){g0=wv(q);g=vec3(wv(q+vec3(e,0,0))-g0,wv(q+vec3(0,e,0))-g0,wv(q+vec3(0,0,e))-g0)/e;k=.2;}else{q*=5.;g0=n3(q);g=vec3(n3(q+vec3(e*3.,0,0))-g0,n3(q+vec3(0,e*3.,0))-g0,n3(q+vec3(0,0,e*3.))-g0)/(e*3.);k=.2*(1.-far);}
+      normal=normalize(normal-(viewMatrix*vec4(g,0.)).xyz*k);}`);
+  }; return m;
+}
+function grassMat() { const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide }); m.onBeforeCompile = s => { s.uniforms.uT = GROUND.time; s.vertexShader = 'uniform float uT;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_INSTANCING\n{vec3 o=instanceMatrix[3].xyz;transformed.x+=sin(uT*1.8+o.x*1.3+o.y)*position.y*.35;transformed.z+=cos(uT*1.4+o.z*1.1)*position.y*.25;}\n#endif'); }; return m; }
 function honeyTone(p) { const t = DATA.planets[p].tone; MAT.honey.color.set(t[0]).lerp(new THREE.Color(t[1]), .22); MAT.honey.emissive.set(t[1]); }
 function tex(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h, c); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }
 const FONT = '"Grandstander","Baloo 2","Trebuchet MS",sans-serif';
@@ -80,7 +113,7 @@ const FONT = '"Grandstander","Baloo 2","Trebuchet MS",sans-serif';
 /* ---- characters ---- */
 function beeGeo(sp, o = {}) { // faces +z, about 1 unit long
   const [body, stripe, fuzz] = sp.look, f = sp.fat || 1, b = new Build();
-  b.geo(new THREE.SphereGeometry(.34, 18, 16), r => Math.sin(r.z * 24 + 1.2) > .15 ? body : stripe, 0, 0, -.22, 0, 0, 0, f, f * .95, 1.25);
+  b.geo(new THREE.SphereGeometry(.34, FINE.on ? 40 : 18, FINE.on ? 48 : 16), r => Math.sin(r.z * 24 + 1.2) > .15 ? body : stripe, 0, 0, -.22, 0, 0, 0, f, f * .95, 1.25);
   b.cone(.05, .16, 6, stripe, 0, -.02, -.70, -Math.PI / 2, 0, 0);
   b.ico(.25, 2, fuzz, 0, .06, .16, f, f, 1); b.sph(.23, shade(body, -.05), 0, .06, .42, 1, .98, .9, 14);
   for (const s of [-1, 1]) {
@@ -93,7 +126,7 @@ function beeGeo(sp, o = {}) { // faces +z, about 1 unit long
   if (o.hat) { b.cyl(.13, .13, .2, 12, '#241630', 0, .42, .38); b.cyl(.2, .2, .025, 14, '#241630', 0, .33, .38); b.cyl(.132, .132, .05, 12, '#d9286b', 0, .36, .38); }
   return b.done();
 }
-const wingGeo = () => { const s = new THREE.Shape(); s.moveTo(0, 0); s.bezierCurveTo(.12, .22, .62, .3, .62, .06); s.bezierCurveTo(.62, -.14, .2, -.1, 0, 0); const g = new THREE.ShapeGeometry(s, 8); g.rotateX(-Math.PI / 2); return g; };
+const wingGeo = () => { const s = new THREE.Shape(); s.moveTo(0, 0); s.bezierCurveTo(.12, .22, .62, .3, .62, .06); s.bezierCurveTo(.62, -.14, .2, -.1, 0, 0); const g = new THREE.ShapeGeometry(s, 16); g.rotateX(-Math.PI / 2); return g; };
 function catBuild(o = {}) { // Biscuit, asleep, faces +x
   const b = new Build(), c = '#f0a04a', d = '#c96f24', w = '#fff3df';
   b.sph(.42, (r) => Math.sin(r.x * 16) > .55 && r.y > 0 ? d : c, 0, .27, 0, 1.25, .68, .9, 16); b.sph(.25, c, .5, .3, .12, 1, .88, 1, 14); b.sph(.12, w, .66, .22, .15, .8, .7, 1, 8);

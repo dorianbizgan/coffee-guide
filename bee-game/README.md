@@ -14,12 +14,17 @@ No build step. Serve this folder and open it:
 
 - **By hand:** pull a frame, scrape off the wax, crank the drum, sell the jar at a good price.
 - **Automation:** hive → arm → Wax Evader → Spin Doctor → Sales Dock. Arms only reach nearby tiles; Beelines, long arms and drones cover distance. Every building has its own upgrade tree with a choice of final form.
+- **Space on the ground:** hives take one hexagon; labs, billboards, drone nests and elevators take two to seven. R turns them.
 - **Land:** each planet is a generated hex globe. Biomes trade off hive speed, honey price, machine speed and arm reach. Own every plot to unlock the next rocket.
 - **At scale:** Cookie cutter stamps whole cells, Combglomerates pave whole plots, and one button develops everything you own.
 - **Space:** no air. Greenhouses keep hives going, Ice Breakers feed terraformers, and planets turn green, then blue-skied, in four steps. Space elevators sell for more.
 - **The Honey House:** grows from a garden shed to a tower: loft, drone nests, conservatory, silo, corner office, cat café.
 - **The lab:** bee scientists research formulas and make the honey ever harder to put down, until the inspector calls.
 - **Also:** solar panels, four seasons, 16 bees to hire and breed, waggle dances to read, candles, acquisitions, badges and secret badges.
+
+## Full screen on iPhone
+
+iPhone Safari only allows full screen for video, so the game is set up as a Home Screen app instead: serve this folder over HTTPS, open it in Safari, then Share, Add to Home Screen. `manifest.json` and the icons are for that. Everywhere else the full-screen button works directly.
 
 ## Files
 
@@ -29,6 +34,7 @@ No build step. Serve this folder and open it:
 | `js/geo.js` | Planet generation: hex sphere, biomes, plots |
 | `js/sim.js` | The rules. No drawing, so it can run headlessly |
 | `js/kit.js`, `js/models.js` | 3D building blocks and every model |
+| `js/post.js` | Contact shadows, glow and colour finish |
 | `js/view.js` | Planets, camera, arms, bees |
 | `js/house.js` | The scraping and spinning bench |
 | `js/dance.js` | Waggle dance mini-game |

@@ -4,7 +4,14 @@
 <meta charset="utf-8">
 <title>Humdinger bee empire</title>
 <meta name="claude:search" content="Humdinger is a 3D beekeeping factory game. You start with one hive on a small planet, scrape wax off frames by hand, then build robot arms, conveyors, drones and factories, buy land plot by plot until you own the planet, and expand to the Moon, Mars and Saturn. Bright low-poly look with four seasons, bee breeding, badges and secrets. Similar to idle, tycoon and Satisfactory-style automation games.">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Humdinger">
+<meta name="theme-color" content="#1a1030">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;700;800&family=Grandstander:wght@700;800&display=swap">
 <link rel="stylesheet" href="css/game.css">
 </head>
@@ -18,6 +25,7 @@
     <div id="money"><strong id="cash">$0</strong><span id="rate"></span><em id="rank"></em></div>
     <div id="res"><span id="wax" title="Beeswax: makes candles"></span><span id="jelly" title="Royal jelly: hires and breeds bees"></span></div>
     <button id="season" data-act="panel:season"><i id="dial"></i><span id="seasonT"></span></button>
+    <button id="full" data-act="full"></button>
     <button id="gear" data-act="panel:settings" aria-label="Settings"></button>
   </header>
   <section id="goal" aria-live="polite"></section>
@@ -29,7 +37,7 @@
     <div id="place" hidden></div>
     <div id="pick" hidden></div>
     <nav id="nav" aria-label="Menus"></nav>
-    <div id="shelf" role="group" aria-label="Build"></div>
+    <div id="build"><div id="tabs" role="group" aria-label="Kinds of building"></div><div id="shelf" role="group" aria-label="Build"></div></div>
   </footer>
   <footer id="bench" hidden></footer>
   <div id="combo" aria-hidden="true"></div>
@@ -52,6 +60,7 @@
 <script src="js/sim.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/kit.js"></script>
+<script src="js/post.js"></script>
 <script src="js/models.js"></script>
 <script src="js/house.js"></script>
 <script src="js/view.js"></script>

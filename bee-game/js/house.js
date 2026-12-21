@@ -6,8 +6,8 @@ const HOUSE = (() => {
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(34, 1.4, .1, 80), ray = new THREE.Raycaster();
   let F, cells = [], comb, honey, wax, mask, mctx, mtex, blade, bladeTier = -1, curl, curlR = 0, curlDist = 0, loose = [], curlGeos, crumbs, drops, runs = [], runM, coins, finds;
   let drum, basket, crankG, motor, level, stream, jar, jarHoney, jars, rackM, arms = [], drone, room, light, narrow = false, FP = V3(-1.6, 2.0, 0), DP = V3(2.35, 0, .1), JP = V3(3.0, 0, 1.45), label;
-  let cur = null, state = 'empty', st = 0, press = null, last = null, dir = V3(1, 0, 0), hover = V3(.9, -.6, 0), idle = 9, combo = 0, comboT = 0, strokes = 0, left = 0, found = 0, speed = 0, auto = { u: 0, rest: 1 }, omega = 0, spinA = 0, flow = 0, fast = 0, wheel = null, sellPop = 0, droneT = 1, lvl = 0, jlvl = 0, key = false, keyU = 0, best = 0;
-  const api = { scene, cam, onCombo: null, onDone: null, onFind: null, onNeed: null, get combo() { return combo; }, get cur() { return cur; }, get state() { return state; }, get progress() { return cur ? 1 - left / cells.length : 0; } };
+  let cur = null, state = 'empty', st = 0, press = null, last = null, dir = V3(1, 0, 0), hover = V3(.9, -.6, 0), idle = 9, combo = 0, comboT = 0, strokes = 0, left = 0, found = 0, speed = 0, auto = { u: 0, rest: 1 }, omega = 0, spinA = 0, flow = 0, fast = 0, wheel = null, sellPop = 0, droneT = 1, lvl = 0, jlvl = 0, key = false, keyU = 0, best = 0, foc = 'all', held = null, wantT = 0, wantF = 'all', asp = 1.4; const cp = V3(0, 3, 14), cl = V3(0, 2, 0);
+  const api = { scene, cam, onCombo: null, onDone: null, onFind: null, onNeed: null, get combo() { return combo; }, get cur() { return cur; }, get focus() { return foc; }, setFocus(k) { held = k; foc = wantF = k; }, get state() { return state; }, get progress() { return cur ? 1 - left / cells.length : 0; } };
   const waxTex = {}, q = new THREE.Quaternion(), O = new THREE.Object3D();
 
   function init() {
@@ -79,7 +79,15 @@ const HOUSE = (() => {
     const n = aspect < 1.12; if (n !== narrow) { narrow = n; roomKey = ''; }
     FP.set(n ? 0 : -1.62, n ? 3.72 : 2.35, 0); DP.set(n ? -1.25 : 2.3, 0, n ? .75 : 0); JP.set(n ? 1.15 : 3.7, 0, n ? 1.7 : 1.5); if (n) JP.set(-1.25, 0, 2.05); else JP.set(2.3, 0, 1.38);
     drum.position.copy(DP); jar.position.copy(JP); drum.scale.setScalar(n ? .92 : 1); jar.scale.setScalar(.78);
-    cam.aspect = aspect; const w = n ? 5.5 : 9.2, h = n ? 6.7 : 5.0, t = Math.tan(17 * Math.PI / 180), dist = Math.max(h / 2 / t, w / 2 / t / aspect); cam.position.set(n ? 0 : .3, n ? 3.7 : 3.1, dist + .4); cam.lookAt(n ? 0 : .3, n ? 2.42 : 1.93, 0); cam.updateProjectionMatrix(); setPlace(cur ? cur.p : SIM.S.cur);
+asp = aspect; cam.aspect = aspect; cam.updateProjectionMatrix(); look(1); setPlace(cur ? cur.p : SIM.S.cur);
+  }
+
+  /* the camera leans in on the job at hand: the frame, then the drum, then the jar */
+  const has = k => k === 'frame' ? !!(cur && !cur.auto) || SIM.S.rack.n > 0 : k === 'drum' ? SIM.S.combs.n >= 1 : k === 'jar' ? SIM.S.tank.n >= 1 : true;
+  function nextJob() { const R = SIM.S.rb; if (R.scrape && R.spin) return 'all'; return cur && !cur.auto || SIM.S.rack.n > 0 && !R.scrape ? 'frame' : has('drum') && !R.spin ? 'drum' : has('jar') && !R.sell ? 'jar' : 'all'; }
+  function look(k) {
+    const n = narrow, [x, y, w, h] = { all: n ? [0, 2.42, 5.5, 6.9] : [.3, 1.93, 9.2, 5], frame: n ? [0, 3.35, 4.75, 4.6] : [FP.x + .2, 2.2, 6.2, 3.95], drum: n ? [DP.x + .1, 1.25, 3.5, 4.2] : [DP.x + .1, 1.35, 5, 3.9], jar: n ? [JP.x + .15, .85, 2.7, 3.4] : [JP.x + .5, .8, 4.2, 2.9] }[foc], t = Math.tan(17 * Math.PI / 180), d = Math.max(h / 2 / t, w / 2 / t / asp);
+    cp.lerp(V3(x, y + (n ? 1.28 : 1.17) * (foc === 'all' ? 1 : .7), d + .4 + (foc === 'jar' ? 1.2 : foc === 'drum' ? .6 : 0)), k); cl.lerp(V3(x, y, foc === 'jar' ? 1 : 0), k); cam.position.copy(cp); cam.lookAt(cl); cam.updateMatrixWorld();
   }
 
   /* ---- a fresh frame ---- */
@@ -146,8 +154,8 @@ const HOUSE = (() => {
   const drumTop = () => DP.clone().add(V3(0, 1.75 * drum.scale.y, 0));
   function down(x, y) {
     idle = 0;
-    if (near(x, y, JP.clone().add(V3(0, .4, 0)), .5) && SIM.S.tank.n >= 1) { if (api.onSell) api.onSell(); return 'jar'; }
-    if (near(x, y, drumTop(), 1.25)) { const c = scr(drumTop()); wheel = { a: Math.atan2(y - c.y, x * cam.aspect - c.x), t: 0, moved: 0 }; if (SIM.S.combs.n < 1 && api.onNeed) api.onNeed('combs'); return 'drum'; }
+    if ((near(x, y, JP.clone().add(V3(0, .4, 0)), .5) || foc === 'jar') && SIM.S.tank.n >= 1) { if (api.onSell) api.onSell(); return 'jar'; }
+    if (near(x, y, drumTop(), 1.25) || foc === 'drum') { const c = scr(drumTop()); wheel = { a: Math.atan2(y - c.y, x * cam.aspect - c.x), t: 0, moved: 0 }; if (SIM.S.combs.n < 1 && api.onNeed) api.onNeed('combs'); return 'drum'; }
     const p = toFrame(x, y); if (!p || Math.abs(p.x) > W / 2 + .9 || Math.abs(p.y) > H / 2 + .8) return null;
     if ((!cur || cur.auto) && !take()) { if (api.onNeed) api.onNeed('frames'); return null; }
     press = p; last = p.clone(); if (state === 'scrape') strokes++; return 'frame';
@@ -170,16 +178,16 @@ const HOUSE = (() => {
 
   function update(dt, t) {
     const S = SIM.S, M = SIM.M; idle += dt; st += dt; speed *= Math.exp(-dt * 9); if (comboT > 0 && (comboT -= dt) <= 0) { combo = 0; if (api.onCombo) api.onCombo(0); }
-    setBlade();
+    setBlade(); if (held && !has(held)) held = null; { const nx = held || nextJob(); if (nx !== wantF) { wantF = nx; wantT = 0; } else if (nx !== foc && (wantT += dt) > (foc === 'all' ? .05 : .45) && !press && !wheel) foc = nx; } look(REDUCED ? 1 : 1 - Math.exp(-dt * 4.2));
     const rate = SIM.robotRate('scrape'), busy = SIM.rackCount() > 0 || (api.autoT || 0) > 0; if (api.autoT > 0) api.autoT -= dt;
     if (!cur && state === 'empty') { if (!S.rb.scrape || idle < 3 && !S.rb.scrape) { const p = SIM.takeFrame(); if (p >= 0) newFrame(p, false); } else if (busy) newFrame(bestPlace(), true); }
     // frame comes and goes along the rail
     const off = narrow ? 5 : 7; let fx = FP.x, fy = FP.y, fs = 1, fz = FP.z, ry = 0;
-    if (state === 'enter') { const k = clamp(st / .45); fx -= off * (1 - k) ** 3; ry = (1 - k) * .3; if (k >= 1) { state = 'scrape'; st = 0; } }
-    if (state === 'scrape' && left <= cells.length * .055) { state = 'finish'; st = 0; }
+    if (state === 'enter') { const k = clamp(st / .34); fx -= off * (1 - k) ** 3; ry = (1 - k) * .3; if (k >= 1) { state = 'scrape'; st = 0; } }
+    if (state === 'scrape' && left <= cells.length * .09) { state = 'finish'; st = 0; }
     if (state === 'finish') { const rest = cells.findIndex(c => !c.on); if (rest >= 0 && st > .035) { st = 0; const k = cells[rest]; uncap(k, rest, !cur.auto); mctx.fillStyle = '#000'; mctx.beginPath(); mctx.arc((k.x / W + .5) * MW, (.5 - k.y / H) * MH, A / W * MW * 1.5, 0, 7); mctx.fill(); mtex.needsUpdate = true; } if (rest < 0 && st > .16) { mctx.fillStyle = '#000'; mctx.fillRect(0, 0, MW, MH); mtex.needsUpdate = true; dropCurl(); press = null; state = 'shine'; st = 0; if (!cur.auto) { const bonus = SIM.handScraped(cur.p, best, cells.length, strokes, found); SND.done(); if (api.onDone) api.onDone(bonus, best, cur.p); } } }
-    if (state === 'shine') { const k = st / (cur.auto ? .15 : .55); light.intensity = 1.9 + Math.sin(clamp(k) * Math.PI) * 2.2; ry = Math.sin(clamp(k) * Math.PI) * .16; if (k >= 1) { light.intensity = 1.9; state = 'toDrum'; st = 0; } }
-    if (state === 'toDrum') { const k = ease(clamp(st / .5)); fx = lerp(FP.x, DP.x, k); fy = lerp(FP.y, 2.4, k) + Math.sin(k * Math.PI) * 1.0; fz = lerp(0, DP.z, k); fs = lerp(1, .2, k); if (k >= 1) { for (let i = 0; i < 6; i++) drops.add({ p: DP.clone().add(V3((Math.random() - .5), 2.4, (Math.random() - .5))), v: V3((Math.random() - .5) * 2, 2, (Math.random() - .5) * 2), s: 1, drip: 1, floor: 0, splat: 1, life: 1.5 }); cur = null; state = 'empty'; st = 0; SND.plop(); } }
+    if (state === 'shine') { const k = st / (cur.auto ? .15 : .4); light.intensity = 1.9 + Math.sin(clamp(k) * Math.PI) * 2.2; ry = Math.sin(clamp(k) * Math.PI) * .16; if (k >= 1) { light.intensity = 1.9; state = 'toDrum'; st = 0; } }
+    if (state === 'toDrum') { const k = ease(clamp(st / .42)); fx = lerp(FP.x, DP.x, k); fy = lerp(FP.y, 2.4, k) + Math.sin(k * Math.PI) * 1.0; fz = lerp(0, DP.z, k); fs = lerp(1, .2, k); if (k >= 1) { for (let i = 0; i < 6; i++) drops.add({ p: DP.clone().add(V3((Math.random() - .5), 2.4, (Math.random() - .5))), v: V3((Math.random() - .5) * 2, 2, (Math.random() - .5) * 2), s: 1, drip: 1, floor: 0, splat: 1, life: 1.5 }); cur = null; state = 'empty'; st = 0; SND.plop(); } }
     F.position.set(fx, fy + (state === 'empty' ? 20 : 0), fz); F.scale.setScalar(fs); F.rotation.set(-.12 + Math.sin(t * .9) * .004, ry, press ? clamp(-speed * .004 * dir.x, -.012, .012) : 0);
 
     // who holds the blade
@@ -202,7 +210,7 @@ const HOUSE = (() => {
     let n = 0; runs = runs.filter(r => { r.v = Math.min(r.max, r.v + dt * .35); r.y -= r.v * dt; r.x += Math.sin(r.y * 9 + r.w) * .04 * dt; if (r.y < -H / 2 - .16) { drops.add({ p: F.localToWorld(V3(r.x, r.y, .16)), v: V3(0, -.2, 0), g: 7, s: r.s, drip: 1, floor: .012, splat: 1, life: 3.4 }); return false; } if (n < 60) { O.position.set(r.x, r.y, .12); O.rotation.set(0, 0, 0); O.scale.set(r.s, r.s * (1.2 + r.v * 2), r.s * .8); O.updateMatrix(); runM.setMatrixAt(n++, O.matrix); } return true; }); runM.count = state === 'empty' ? 0 : n; runM.instanceMatrix.needsUpdate = true;
 
     // the drum
-    const hasC = S.combs.n >= 1, mr = SIM.robotRate('spin'), want = mr && hasC ? 6 + Math.min(16, mr * 6) : 0; if (wheel) { wheel.t += dt; if (wheel.t > .25 && wheel.moved < .25) omega = damp(omega, 7, 3, dt); } if (want) omega = damp(omega, want, 1.6, dt); else if (!wheel && !key) omega *= Math.exp(-dt * 1.1);
+    const hasC = S.combs.n >= 1, mr = SIM.robotRate('spin'), want = mr && hasC ? 6 + Math.min(16, mr * 6) : 0; if (wheel) { wheel.t += dt; if (wheel.t > .12 && wheel.moved < .25) omega = damp(omega, 13, 2.2, dt); } if (want) omega = damp(omega, want, 1.6, dt); else if (!wheel && !key) omega *= Math.exp(-dt * 1.1);
     if (!hasC && !wheel) omega *= Math.exp(-dt * 1.5); spinA += omega * dt; basket.rotation.y = spinA; crankG.rotation.y = spinA; motor.visible = !!S.rb.spin; crankG.visible = !S.rb.spin;
     if (hasC && Math.abs(omega) > .4) { if (!want || wheel) SIM.crank(Math.abs(omega) * dt / TAU); if (Math.random() < Math.abs(omega) * dt * 1.6) { const a = Math.random() * TAU; drops.add({ p: drum.localToWorld(V3(Math.cos(a) * .7, 1.3 + Math.random() * .6, Math.sin(a) * .7)), v: V3(Math.cos(a) * 1.2, .4, Math.sin(a) * 1.2), g: 3, s: .7, drip: 1, life: .32 }); } }
     if (Math.abs(omega) > 23 && wheel) { fast += dt; if (fast > 1.6) SIM.badge('s_fast'); } else fast = Math.max(0, fast - dt); SND.whirl(hasC ? Math.abs(omega) : Math.abs(omega) * .4);
@@ -227,7 +235,7 @@ const HOUSE = (() => {
   }
   const bestPlace = () => SIM.S.rack.p || 0;
   SIM.on('auto', () => { api.autoT = 3; }); SIM.on('spun', () => { flow = 1; }); SIM.on('sell', e => { sellPop = 1; if (!scene.visible) return; const n = e.hand ? 16 : 2; for (let i = 0; i < n; i++) coins.add({ p: JP.clone().add(V3((Math.random() - .5) * .5, .9, 0)), v: V3((Math.random() - .5) * 3, 3 + Math.random() * 3.5, Math.random() * 1.6), s: 1, w: 12, floor: .05, life: 1.6 }); });
-  Object.assign(api, { init, layout, update, down, move, up, setPlace, setKey(v) { key = v; if (!v) dropCurl(); if (v) { idle = 0; if ((!cur || cur.auto) && S0()) take(); } }, jarPos: () => JP.clone().add(V3(0, 1.2, 0)), framePos: () => FP.clone(), drumPos: drumTop, reset() { cur = null; state = 'empty'; dropCurl(); } });
+  Object.assign(api, { init, layout, update, down, move, up, setPlace, setKey(v) { key = v; if (!v) dropCurl(); if (v) { idle = 0; if ((!cur || cur.auto) && S0()) take(); } }, jarPos: () => JP.clone().add(V3(0, 1.2, 0)), framePos: () => FP.clone(), drumPos: drumTop, reset() { held = null; cur = null; state = 'empty'; dropCurl(); } });
   const S0 = () => SIM.rackCount() > 0;
   return api;
 })();

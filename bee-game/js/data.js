@@ -26,18 +26,18 @@ DATA.biomes = {
 };
 /* What terraforming turns any tile into: hives fill at least this fast, honey is worth this much more. */
 DATA.GREEN = { fill: 1.8, value: 1.25, pro: 'Hives +80%, honey +25%', g: ['#6db653', '#8a6a4e'] };
-/* Planets. v = value of one frame, open = price of the rocket, plot = first plot price and growth. */
+/* Planets. v = value of one frame, open = price of the rocket, plot = first plot price, gear = what shipping does to the price of hardware. */
 DATA.planets = [
   { id: 'home', name: 'Planet Bee', n: 16, plots: 3, seed: 11, home: 'meadow', v: 5, open: 0, seasons: 1, sky: ['#6fc0ee', '#d8f0fb'], air: '#8fd3ff', pos: [0, 0, 0],
     blurb: 'Ninety-two plots. You own one.', tone: ['#ffb300', '#d96a00', '#ffe08a'], wax: '#ffe9ae', wall: '#2f8f86',
     climate(e, t, m, lat, d) { if (e < .43) return ['ocean', 0]; const h = 1 + Math.floor((e - .43) * 11 + d * .6); if (e > .63) return [t < .22 ? 'snow' : 'rock', Math.min(6, h + 2)]; if (t < .2) return ['snow', h]; if (t < .36) return [m > .5 ? 'forest' : 'maple', h]; if (t > .82 && m < .52) return ['desert', h]; if (m > .60) return [e < .5 ? 'swamp' : 'forest', h]; if (m > .55) return ['maple', h]; if (m < .40) return ['bloom', h]; return ['meadow', h]; } },
-  { id: 'moon', name: 'The Honeymoon', n: 8, plots: 2, seed: 23, home: 'dust', v: 260, open: 4e6, space: 1, tree: 0, sky: ['#17153a', '#3a3568'], air: '#b8b4e8', pos: [88, -48, 40],
+  { id: 'moon', name: 'The Honeymoon', n: 8, plots: 2, seed: 23, home: 'dust', v: 260, open: 4e8, gear: 1.2e5, plot: 8e6, space: 1, tree: 0, sky: ['#17153a', '#3a3568'], air: '#b8b4e8', pos: [88, -48, 40],
     blurb: 'Low gravity, high margins. Helmets on.', tone: ['#ffe27a', '#c79a2c', '#ffffff'], wax: '#e6e6ee', wall: '#4b3f78',
     climate(e, t, m, lat, d) { if (m > .62) return ['cheese', 1 + (d > .5)]; if (e < .46) return ['mare', 0]; return [e > .64 ? 'rock' : 'dust', 1 + Math.floor((e - .46) * 13)]; } },
-  { id: 'mars', name: 'The Red Plan-Bee', n: 11, plots: 2, seed: 37, home: 'rust', v: 14000, open: 3e9, space: 1, tree: 1, sky: ['#a85a4a', '#ffc79a'], air: '#ffb08a', pos: [185, -22, 10],
+  { id: 'mars', name: 'The Red Plan-Bee', n: 11, plots: 2, seed: 37, home: 'rust', v: 14000, open: 4e11, gear: 6e7, plot: 5e9, space: 1, tree: 1, sky: ['#a85a4a', '#ffc79a'], air: '#ffb08a', pos: [185, -22, 10],
     blurb: 'Plan A was Planet Bee.', tone: ['#ff7a3c', '#a82a14', '#ffd0a0'], wax: '#ffd9c2', wall: '#8a3a4a',
     climate(e, t, m, lat, d) { if (lat > .8) return ['polar', 1 + Math.floor(e * 4)]; if (m > .61) return ['oasis', 1]; if (e > .57) return ['canyon', 2 + Math.floor((e - .57) * 26)]; return ['rust', 1 + Math.floor(e * 3 + d * .5) - 1]; } },
-  { id: 'saturn', name: 'Saturnectar', n: 13, plots: 2, seed: 51, home: 'gold', v: 8e5, open: 4e12, space: 1, tree: 2, ring: 1, sky: ['#5a2f78', '#ffb98a'], air: '#ffd29a', pos: [298, 34, -30],
+  { id: 'saturn', name: 'Saturnectar', n: 13, plots: 2, seed: 51, home: 'gold', v: 8e5, open: 5e14, gear: 1e12, plot: 6e13, space: 1, tree: 2, ring: 1, sky: ['#5a2f78', '#ffb98a'], air: '#ffd29a', pos: [298, 34, -30],
     blurb: 'Put a ring on it. Then invoice it.', tone: ['#ff9ad8', '#a03ad0', '#ffe9fb'], wax: '#f5dcf5', wall: '#6a4a9c',
     climate(e, t, m, lat, d) { if (m > .57) return ['prism', 1 + Math.floor(e * 4)]; if (Math.sin(lat * 13 + e * 4) > .45) return ['storm', 1]; return ['gold', 1 + Math.floor(e * 2.2)]; } },
 ];
@@ -64,8 +64,9 @@ DATA.blades = [
 
 /* Everything you can put on a tile. Costs are for Planet Bee and scale up with each planet's honey price.
    moves = an arm or drone that carries things between buildings in range; makes = [what goes in, what comes out]. */
+/* size = how many hexagons it stands on: 1, 2 side by side, 3 in a clump or 7 in a flower */
 DATA.kinds = {
-  hq:     { name: 'The Honey House', icon: 'hq', cat: 'hq', desc: 'Your workbench, and the crew’s.', base: 0, g: 1 },
+  hq:     { name: 'The Honey House', size: 3, icon: 'hq', cat: 'hq', desc: 'Your workbench, and the crew’s.', base: 0, g: 1 },
   hive:   { name: 'Hive', icon: 'hive', cat: 'bees', base: 12, g: 1.13, plots: 0, desc: 'Fills frames with honey.' },
   grab:   { name: 'The Visible Hand', icon: 'grab', cat: 'arms', base: 30, g: 1.11, plots: 0, range: 1, secs: 2.4, carry: 1, moves: 1, desc: 'Six-axis arm. Moves things between its neighbours.' },
   evader: { name: 'The Wax Evader', icon: 'evader', cat: 'machines', base: 50, g: 1.12, plots: 0, secs: 6, makes: ['frame', 'comb'], desc: 'Scrapes frames into combs. No wax paid.' },
@@ -75,16 +76,16 @@ DATA.kinds = {
   smoke:  { name: 'Smooth Operator', icon: 'smoke', cat: 'service', base: 700, g: 1.22, plots: 2, range: 2, secs: 3, desc: 'Calms hives in reach: 30% faster.' },
   push:   { name: 'Pollen Pusher', icon: 'push', cat: 'service', base: 1500, g: 1.24, plots: 3, range: 2, secs: 3, desc: 'Dusts hives in reach: 60% faster.' },
   long:   { name: 'Long Arm of the Lawn', icon: 'long', cat: 'arms', base: 1800, g: 1.18, plots: 4, range: 3, secs: 3.4, carry: 3, moves: 1, desc: 'Heavy arm. Reaches 3 tiles, carries 3.' },
-  sign:   { name: 'Buzz Marketing', icon: 'sign', cat: 'service', base: 6000, g: 1.6, plots: 6, desc: 'Every sale everywhere +5%.' },
-  drone:  { name: 'Drone Capitalism', icon: 'drone', cat: 'arms', base: 9000, g: 1.22, plots: 8, range: 8, secs: 5, carry: 6, moves: 1, desc: 'Hauls anything within 8 tiles.' },
+  sign:   { name: 'Buzz Marketing', size: 2, icon: 'sign', cat: 'service', base: 6000, g: 1.6, plots: 6, desc: 'Every sale everywhere +5%.' },
+  drone:  { name: 'Drone Capitalism', size: 3, icon: 'drone', cat: 'arms', base: 9000, g: 1.22, plots: 8, range: 8, secs: 5, carry: 6, moves: 1, desc: 'Hauls anything within 8 tiles.' },
   heat:   { name: 'Climate Denier', icon: 'heat', cat: 'service', base: 16000, g: 1.3, plots: 10, range: 2, desc: 'Hives in reach ignore winter and bad ground.' },
-  solar:  { name: 'Sunny Disposition', icon: 'solar', cat: 'service', base: 420, g: 1.2, plots: 2, range: 2, desc: 'Solar panels. Machines and arms in reach +25%.' },
-  lab:    { name: 'The Nectar Institute', icon: 'lab', cat: 'service', base: 1100, g: 1.55, plots: 4, secs: 12, desc: 'Bee scientists. They make science, science makes formulas.' },
+  solar:  { name: 'Sunny Disposition', size: 2, icon: 'solar', cat: 'service', base: 420, g: 1.2, plots: 2, range: 2, desc: 'Solar panels. Machines and arms in reach +25%.' },
+  lab:    { name: 'The Nectar Institute', size: 3, icon: 'lab', cat: 'service', base: 1100, g: 1.55, plots: 4, secs: 12, desc: 'Bee scientists. They make science, science makes formulas.' },
   /* space only */
-  glass:  { name: 'The Glass Ceiling', icon: 'glass', cat: 'space', space: 1, base: 60, g: 1.17, range: 2, desc: 'Greenhouse. Hives in reach get air.' },
-  ice:    { name: 'Ice Breaker', icon: 'ice', cat: 'space', space: 1, base: 90, g: 1.2, secs: 5, makes: [null, 'ice'], desc: 'Drills ice, for terraformers.' },
-  terra:  { name: 'Terra Firm', icon: 'terra', cat: 'space', space: 1, base: 260, g: 1.2, range: 3, secs: 6, makes: ['ice', 'land'], desc: 'Terraformer. Turns ice into living land.' },
-  lift:   { name: 'Upward Mobility', icon: 'lift', cat: 'space', space: 1, base: 1600, g: 1.45, secs: 2.5, makes: ['jar', 'cash'], mul: 2.5, tray: 24, desc: 'Space elevator. Jars sell for ×2.5.' },
+  glass:  { name: 'The Glass Ceiling', icon: 'glass', cat: 'space', space: 1, base: 200, g: 1.17, range: 2, desc: 'Greenhouse. Hives in reach get air.' },
+  ice:    { name: 'Ice Breaker', icon: 'ice', cat: 'space', space: 1, base: 320, g: 1.2, secs: 5, makes: [null, 'ice'], desc: 'Drills ice, for terraformers.' },
+  terra:  { name: 'Terra Firm', size: 3, icon: 'terra', cat: 'space', space: 1, base: 1200, g: 1.22, range: 3, secs: 6, makes: ['ice', 'land'], desc: 'Terraformer. Turns ice into living land.' },
+  lift:   { name: 'Upward Mobility', size: 7, icon: 'lift', cat: 'space', space: 1, base: 12000, g: 1.6, secs: 2.5, makes: ['jar', 'cash'], mul: 2.5, tray: 24, desc: 'Space elevator. Jars sell for ×2.5.' },
   nest:   { name: 'Drone nest', hidden: 1, base: 0, g: 1, range: 3, secs: 4, carry: 2, moves: 1, desc: '' },
 };
 DATA.items = { frame: 'frames', comb: 'combs', jar: 'jars', ice: 'ice' };
@@ -245,7 +246,7 @@ DATA.bees = [
 DATA.BEE_MAX = 5;
 
 /* The last project. A Dyson swarm is a real idea. This one just has more bees in it. */
-DATA.comb = { name: 'The Dyson Swarm', rings: 6, base: 2.5e14, k: 2.6 };
+DATA.comb = { name: 'The Dyson Swarm', rings: 6, base: 5e17, k: 3 };
 
 /* Goals: one at a time, always on screen. p = [have, need]. */
 const HAS = k => SIM.count(k), OPEN = i => SIM.S.pl[i].open ? 1 : 0;
@@ -253,7 +254,7 @@ const GREEN = () => SIM.greenest();
 DATA.goals = [
   { t: 'Tap the hive', p: S => [S.st.pulled, 1], r: { cash: 3 } },
   { t: 'Go into the Honey House and scrape the wax off', p: S => [S.st.hand, 1], r: { cash: 4 } },
-  { t: 'Drag circles on the drum', p: S => [S.st.spun, 1], r: { wax: 5 } },
+  { t: 'Hold the drum to spin it', p: S => [S.st.spun, 1], r: { wax: 5 } },
   { t: 'Tap the jar to sell it', p: S => [S.st.sales, 1], r: { cash: 14 } },
   { t: 'Build two more hives, side by side', p: () => [HAS('hive'), 3], r: { wax: 10 } },
   { t: 'Hold a hive to smoke it calm', p: S => [S.st.smoked, 1], r: { jelly: 1, cash: 10 } },
