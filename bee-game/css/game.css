@@ -145,7 +145,7 @@ textarea{width:100%;height:84px;font:14px/1.4 ui-monospace,monospace;font-size:1
 #bench{position:absolute;inset:auto 0 0;padding:0 12px 14px;display:flex;gap:8px;justify-content:center;align-items:center;flex-wrap:wrap}
 #bench .btn,#bench .go{min-height:56px;min-width:56px;padding:8px 14px;border-radius:16px;font-size:18px}
 #bench .btn{background:var(--card)}#bench svg{width:28px;height:28px;flex:none}
-#bench em{font-style:normal;font-size:14px}#bench .hi{color:#c9ffb0}#bench .lo{color:#ffd0d8}
+#bench .keep b{margin-left:5px}#bench em{font-style:normal;font-size:14px}#bench .hi{color:#c9ffb0}#bench .lo{color:#ffd0d8}
 .steps{margin:0;padding-left:22px;display:grid;gap:10px}.steps svg{width:22px;height:22px;vertical-align:-5px}
 .tip{flex:0 0 100%;text-align:center;color:#fff;font:800 24px/1.1 var(--disp);-webkit-text-stroke:6px var(--ink);paint-order:stroke fill;pointer-events:none}
 #flow{display:flex;align-items:center;background:var(--ink);border-radius:18px;padding:4px}
@@ -210,7 +210,7 @@ textarea{width:100%;height:84px;font:14px/1.4 ui-monospace,monospace;font-size:1
   .btn svg,.go svg{width:20px;height:20px}#side .go,#side .btn{font-size:14px}.bees button{min-height:76px;font-size:12px}.bees img{width:42px;height:42px}
   #combo{left:50%;top:15%;font-size:44px}
   #bench{gap:5px;padding:0 max(8px,var(--r)) max(10px,var(--b)) max(8px,var(--l));flex-wrap:nowrap;justify-content:space-between}#bench .btn,#bench .go{min-height:46px;min-width:46px;padding:5px 9px;border-radius:13px;font-size:15px;gap:5px}#bench svg{width:22px;height:22px}
-  #flow{border-radius:14px;padding:2px;flex:none}#flow button{height:42px;min-width:42px;padding:0 4px;font-size:13px;gap:2px;border-radius:12px}#flow i,#bench em{display:none}#flow svg{width:20px;height:20px}#bench .go[data-act=sell]{padding:5px 8px;gap:3px;font-size:14px;flex:0 1 auto}#bench .go[data-act=sell] svg{width:18px;height:18px}
+  #flow{border-radius:14px;padding:2px;flex:none}#flow button{height:42px;min-width:42px;padding:0 4px;font-size:13px;gap:2px;border-radius:12px}#flow i,#bench em{display:none}#bench .keep{position:absolute;right:max(8px,var(--r));bottom:calc(100% + 8px)}#flow svg{width:20px;height:20px}#bench .go[data-act=sell]{padding:5px 8px;gap:3px;font-size:14px;flex:0 1 auto}#bench .go[data-act=sell] svg{width:18px;height:18px}
   .tip{position:absolute;left:0;right:0;bottom:calc(100% + 10px);font-size:20px}
   #modal h2{font-size:24px}#modal>div{padding:16px;border-radius:20px;gap:10px}#modal .big{font-size:40px}
   #title h1{-webkit-text-stroke-width:10px}

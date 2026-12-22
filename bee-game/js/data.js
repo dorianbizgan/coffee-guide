@@ -172,7 +172,10 @@ DATA.hearing = { title: 'The inspector has questions', ask: ['“Is this honey a
   opts: [{ id: 'blame', name: 'Blame the bees', text: 'Even odds' }, { id: 'pay', name: 'Pay the fine', text: 'Safe and dull' }, { id: 'leaf', name: 'Put a leaf on the label', text: 'Looks natural. No visits for a while' }] };
 
 /* The Honey House grows. Rooms are shared by every planet's house. x = effect per level. */
+/* the cellar keeps finished jars until the price suits you: this many at first, four times as many per level */
+DATA.CELLAR = 50;
 DATA.rooms = [
+  { id: 'cellar', name: 'Honey cellar',  max: 8, base: 60,    k: 5,   x: .05, say: l => `Keeps ${(DATA.CELLAR * 4 ** (l - 1)).toLocaleString('en-US')} jars until you sell` },
   { id: 'loft',   name: 'Storage loft',  max: 5, base: 90,    k: 3.2, x: 40, say: l => `Room for ${40 + 40 * l} frames` },
   { id: 'nest',   name: 'Drone nest',    max: 6, base: 600,   k: 4,   x: 1,  say: l => `${l} house drone${l > 1 ? 's' : ''}, hauling within 3 tiles` },
   { id: 'glass',  name: 'Conservatory',  max: 5, base: 900,   k: 4.5, x: .3, say: l => `Hives within 2 tiles +${30 * l}%` },
@@ -427,6 +430,7 @@ DATA.badges = [
   { id: 'deals',   name: 'Monopollenly',     desc: 'Make every acquisition', ok: S => Object.keys(S.deals).length >= 10 },
   { id: 'press25', name: 'Under pressure',  desc: 'Squeegee 25 combs clean', ok: S => S.st.pressed >= 25 },
   { id: 'tools', name: 'All the gear',     desc: 'Own every scraper and squeegee', ok: S => S.up.blade >= 5 && S.up.sq >= 4 },
+  { id: 'aged', name: 'Aged to perfection', desc: 'Sell 50 stored jars at 1.5x or better', ok: S => S.st.aged >= 1 },
   { id: 'schemes', name: 'Hidden hand',     desc: 'Nudge the honey price ten times', ok: S => S.mk.n >= 10 },
   { id: 's_inside', secret: 1, name: 'Lucky guess',     desc: 'Doubled a bet on the honey price', hint: 'It is only luck if nobody checks.' },
   { id: 's_raid',   secret: 1, name: 'Caught sticky-handed', desc: 'Got raided by the honey police', hint: 'Someone is watching the price. Keep going.', ok: S => S.mk.raids >= 1 },

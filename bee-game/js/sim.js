@@ -12,11 +12,12 @@ const SIM = (() => {
       sci: 0, form: 'raw', forms: {}, crave: 0, hx: Object.fromEntries(DATA.rooms.map(r => [r.id, 0])), rack: { n: 0, v: 0, p: 0 }, held: null, combs: pool(), tank: pool(),
       up: Object.fromEntries(DATA.tools.map(t => [t.id, 0])), rb: { scrape: 0, spin: 0, sell: 0 },
       bees: { honey: 1 }, team: ['honey'], deals: {}, tried: {}, buffs: {}, badges: {}, goal: 0, comb: 0, art: 0, artT: 0,
+      cel: { n: 0, v: 0, hold: false },
       eq: { blade: 0, sq: 0, hand: false },
       mk: { push: 0, heat: 0, spring: 0, halt: 0, pos: null, n: 0, raids: 0, won: 0 },
       season: 0, seasonT: 0, year: 0, order: { need: 6, have: 0, done: false },
       st: { pulled: 0, hand: 0, spun: 0, sales: 0, smoked: 0, candles: 0, danced: 0, danceRow: 0, danceBest: 0, gold: 0, bred: 0, bear: 0, bearFed: 0, stung: 0, frames: 0, earned: 0,
-        combo: 0, purist: 0, cat: 0, boop: 0, orb: 0, orders: 0, snow: 0, moved: 0, machined: 0, auto: 0, cells: 0, green: 0, heard: 0, pressed: 0, leaf: 0 },
+        combo: 0, purist: 0, cat: 0, boop: 0, orb: 0, orders: 0, snow: 0, moved: 0, machined: 0, auto: 0, cells: 0, green: 0, heard: 0, pressed: 0, aged: 0, leaf: 0 },
       set: { sound: true, music: true, agent: true },
     };
   }
@@ -61,7 +62,7 @@ const SIM = (() => {
   function bet(d) { const m = S.mk; if (!marketOpen() || m.halt > 0) return null; if (m.pos) { const v = betWorth(), r = { v, gain: v - m.pos.s }; if (v >= m.pos.s * 2) badge('s_inside'); if (r.gain > 0) m.won++; S.cash += v; m.pos = null; emit('bet', r); return r; } const s = stake(); if (!d || s < 1) return null; S.cash -= s; m.pos = { d, e: demand(), s }; return { s }; }
   function scheme(id) { const m = S.mk, x = DATA.schemes.find(y => y.id === id), c = schemeCost(id); if (!marketOpen() || m.halt > 0 || S.cash < c || x.id === 'hoard' && m.spring > 0) return false; S.cash -= c; m.push = Math.max(-2, Math.min(2, m.push + x.push)); m.heat += x.heat; m.n++; if (id === 'hoard') m.spring = MK.wait; emit('scheme', x); if (m.heat >= 100) raid(); return true; }
   function bribe() { const m = S.mk, c = bribeCost(); if (m.halt > 0 || m.heat < 15 || S.cash < c) return false; S.cash -= c; m.heat *= .4; return true; }
-  function raid() { const m = S.mk, f = Math.min(S.cash * .1, income(60)), lost = m.pos ? m.pos.s : 0; S.cash -= f; Object.assign(m, { pos: null, push: 0, spring: 0, heat: 0, halt: MK.halt }); m.raids++; emit('raid', f + lost); }
+  function raid() { const m = S.mk, f = Math.min(S.cash * .1, income(60)), lost = m.pos ? m.pos.s : 0; S.cash -= f; Object.assign(m, { pos: null, push: 0, spring: 0, heat: 0, halt: MK.halt }); m.raids++; m.took = Math.floor(S.cel.n * .25); S.cel.n -= S.cel.n * .25; S.cel.v *= .75; emit('raid', f + lost); }
   function market(dt) { const m = S.mk; m.push *= Math.exp(-dt / MK.fade); m.heat = Math.max(0, m.heat - dt * MK.cool); m.halt = Math.max(0, m.halt - dt); if (m.spring > 0 && (m.spring -= dt) <= 0) { m.spring = 0; m.push = Math.min(2, m.push + MK.spring); emit('spring'); } }
 
   /* ---- one building's numbers: biome, its own tree, nearby helpers. Cached until something changes ---- */
@@ -119,13 +120,21 @@ const SIM = (() => {
     for (const it of l.q) it.x += sp / l.len; while (l.q.length && l.q[0].x >= 1) { if (room(p, B, l.q[0].ty) + (B.k === 'hq' ? 0 : l.q[0].n) < l.q[0].n) { l.q[0].x = 1; break; } const it = l.q.shift(); B._inc = Math.max(0, (B._inc || 0) - it.n); give(p, B, it.ty, it); S.st.moved += it.n; }
     for (let i = 1; i < l.q.length; i++) l.q[i].x = Math.min(l.q[i].x, l.q[i - 1].x - .55 / l.len); const ty = outType(A), last = l.q[l.q.length - 1]; if (ty && ty !== 'cash' && outN(A) >= 1 && (!last || last.x > .6 / l.len) && room(p, B, ty) >= 1) { const it = take(p, A, 1 + Math.floor(M.robot / 4)); if (it.n) { B._inc = (B._inc || 0) + it.n; l.q.push({ ty, n: it.n, v: it.v, x: 0 }); } }
   }
-  let got = 0;
+  let got = 0, kept = 0, keepR = 0;
+  /* ---- the cellar: jars wait here for a better price ---- */
+  const cellCap = (l = S.hx.cellar) => l ? DATA.CELLAR * Math.pow(4, l - 1) : 0, cellFull = () => S.cel.n >= cellCap() - .01;
+  function stow(n, v, byHand) { const c = S.cel; if (!byHand && !c.hold || n <= 0) return 0; const k = clamp01((cellCap() - c.n) / n); if (k <= 0) return 0; c.n += n * k; c.v += v * k; if (!byHand) kept += v * k * M.price; return k; } // the share that fitted
+  const clamp01 = x => Math.max(0, Math.min(1, x)), cellWorth = (part = 1) => S.cel.v * part * M.price * demand();
+  function store() { const t = S.tank, n = Math.floor(t.n), k = n < 1 ? 0 : stow(t.n, t.v, true), put = t.n * k; if (!k) return 0; t.n -= put; t.v *= 1 - k; if (t.n < 1) { t.n = 0; t.v = 0; } emit('store', put); return put; }
+  function uncork(part = 1) { // a big sale moves the market against you
+    const c = S.cel; if (c.n < 1) return 0; const n = c.n * part, d = demand(), v = cellWorth(part); c.n -= n; c.v *= 1 - part; if (c.n < 1) { c.n = 0; c.v = 0; } earn(v); S.st.sales++; if (d >= 1.5 && n >= 50) S.st.aged++; if (wave() > 1.4) badge('s_peak'); S.mk.push -= Math.min(.35, .35 * n / cellCap()); emit('uncork', { n, v, d }); return v;
+  }
   function tickMake(p, b, dt) {
     const s = stat(p, b), k = K[b.k];
     if (b.k === 'ice') { if (b.o.n >= s.cap) { b.a = 0; return; } b.a = 1; b.w = (b.w || 0) + makeRate(p, b) * dt; if (b.w >= 1) { const n = Math.floor(b.w); b.w -= n; b.o.n = Math.min(s.cap, b.o.n + n); } return; }
     if (b.k === 'terra' && b._done === S.pl[p].terra.length) { b.a = 0; return; }
     if (b.i.n < 1) { b.a = 0; return; } if (b.o && b.o.n >= s.cap) return; b.w = (b.w || 0) + makeRate(p, b) * dt; b.a = 1; if (b.w < 1) return; let n = Math.min(Math.floor(b.w), Math.floor(b.i.n)); b.w = Math.min(1, b.w - n); const v = b.i.v * n / b.i.n * s.value; b.i.v -= b.i.v * n / b.i.n; b.i.n -= n; if (b.k === 'terra') { for (let i = 0; i < n * s.yield; i++) { const t = dead(p, b, s); if (t < 0) { b._done = S.pl[p].terra.length; break; } b._to = t; terraform(p, t); } return; } S.st.machined += n;
-    if (k.makes[1] === 'cash') { const c = v * M.price * Math.max(1, demand()); earn(c); got += c; S.st.auto += n; S.st.sales++; b._sold = S.t; emit('dock', { p, b, c }); } else { let m = n; if (k.makes[1] === 'comb') { if (M.twice) for (let i = 0; i < n; i++) if (Math.random() < M.twice) m++; frames(n); S.wax += .3 * n; } b.o.n += n; b.o.v += v * m / n; }
+    if (k.makes[1] === 'cash') { const kp = stow(n, v), c = v * (1 - kp) * M.price * Math.max(1, demand()); earn(c); got += c; S.st.auto += n; S.st.sales++; b._sold = S.t; emit('dock', { p, b, c, kept: n * kp }); } else { let m = n; if (k.makes[1] === 'comb') { if (M.twice) for (let i = 0; i < n; i++) if (Math.random() < M.twice) m++; frames(n); S.wax += .3 * n; } b.o.n += n; b.o.v += v * m / n; }
   }
   function dead(p, b, s = stat(p, b)) { // the nearest tile this terraformer can still bring to life
     const g = G(p), near = [...cells(b), ...reach(p, b, s.range)].find(t => !alive(p, t)); if (near !== undefined) return near; if (!s.world) return -1;
@@ -231,7 +240,7 @@ const SIM = (() => {
   function press() { const c = S.combs; if (c.n < 1) return false; c.v += c.v / c.n * DATA.PRESSED; S.st.pressed++; spun(1); return true; }
   function crank(t) { if (S.combs.n < 1 || !hasDrum()) return; const d = drum(); crankAt += t / d.turns; if (crankAt >= 1) { crankAt = 0; spun(d.cap); } }
   const tankWorth = () => S.tank.v * M.price * demand();
-  function sell(n, hand) { const t = S.tank; n = Math.min(n, t.n); if (n < 1) return 0; const part = t.v * n / t.n, dm = hand ? demand() : Math.max(1, demand()), v = part * M.price * dm; t.n -= n; t.v -= part; if (t.n < 1) { t.n = 0; t.v = 0; } earn(v); S.st.sales++; if (!hand) got += v; if (hand && wave() > 1.4) badge('s_peak'); emit('sell', { v, n, hand }); return v; }
+  function sell(n, hand) { const t = S.tank; n = Math.min(n, t.n); if (n < 1) return 0; const part = t.v * n / t.n, dm = hand ? demand() : Math.max(1, demand()), kp = hand ? 0 : stow(n, part), v = part * (1 - kp) * M.price * dm; t.n -= n; t.v -= part; if (t.n < 1) { t.n = 0; t.v = 0; } earn(v); S.st.sales++; if (!hand) got += v; if (hand && wave() > 1.4) badge('s_peak'); emit('sell', { v, n, hand }); return v; }
   const robotRate = (id, l = S.rb[id]) => l ? .07 * Math.pow(1.55, l - 1) * M.robot : 0;
 
   /* ---- bees and visitors ---- */
@@ -258,7 +267,7 @@ const SIM = (() => {
 
   /* ---- time ---- */
   function tick(dt) {
-    S.t += dt; S.seasonT += dt; got = 0;
+    S.t += dt; S.seasonT += dt; got = kept = 0;
     if (S.seasonT >= DATA.SEASON_SECS) { S.seasonT = 0; S.season = (S.season + 1) % 4; if (!S.season) S.year++; S.order = { need: Math.max(6, Math.ceil(S.order.have * 1.1)), have: 0, done: false }; calc(); emit('season', S.season); }
     if (jellyCool > 0) jellyCool -= dt;
     S.pl.forEach((q, p) => { if (!q.open) return;
@@ -270,7 +279,7 @@ const SIM = (() => {
     if (S.rb.scrape && S.rack.n >= 1) { acc.scrape += robotRate('scrape') * dt; if (acc.scrape >= 1) { acc.scrape--; const h = S.held, p = takeFrame(); S.combs.n++; S.combs.v += S.held.v; S.held = h; frames(1); S.wax += .4; emit('auto', p); } }
     if (S.rb.spin && S.combs.n >= 1) { acc.spin += robotRate('spin') * dt; if (acc.spin >= 1) { const n = Math.floor(acc.spin); acc.spin -= n; spun(n); } }
     if (S.rb.sell && S.tank.n >= 1) { acc.sell += robotRate('sell') * dt; if (acc.sell >= 1) { const n = Math.floor(acc.sell); acc.sell -= n; sell(n, false); } }
-    market(dt); R.rate += (got / dt - R.rate) * Math.min(1, dt / 15); if (R.rate < .001) R.rate = 0; S.rate = R.rate;
+    market(dt); R.rate += (got / dt - R.rate) * Math.min(1, dt / 15); if (R.rate < .001) R.rate = 0; keepR += (kept / dt - keepR) * Math.min(1, dt / 15); S.rate = R.rate + keepR; /* while you are away the crew sells what it would have stored */
     if (S.art > 0) { S.artT -= dt; if (S.artT <= 0) { S.art--; S.artT = 8; calc(); } }
     slow += dt; if (slow > .3) { slow = 0; calc(); for (const b of DATA.badges) if (b.ok && !S.badges[b.id] && b.ok(S)) badge(b.id); const g = DATA.goals[S.goal]; if (g) { const [a, n] = g.p(S); if (a >= n) goalDone(g); } }
     if (S.up.agent && S.set.agent && (agentT += dt) > 2) { agentT = 0; const c = forSale(S.cur).map(i => [plotCost(S.cur, i), i]).sort((a, b) => a[0] - b[0])[0]; if (c && S.cash > c[0] * 10) build.plot(c[1]); }
@@ -280,12 +289,12 @@ const SIM = (() => {
   function goalDone(g) { S.goal++; const r = g.r; if (r.cash) earn(r.cash); if (r.wax) S.wax += r.wax; if (r.jelly) S.jelly += r.jelly; if (g.gift && g.gift.jelly && S.jelly < g.gift.jelly) S.jelly = g.gift.jelly; emit('goal', { g, r }); }
   function away(secs) { const real = Math.min(secs, 8 * 3600), v = (S.rate || 0) * real * (real < 90 ? 1 : M.away); earn(v); S.pl.forEach((q, p) => q.open && q._hives.forEach(h => { h.r = Math.min(stat(p, h).cap, h.r + Math.floor(hiveRate(p, h) * real)); h.m = 0; })); return { secs, cash: v }; }
   function load(o) {
-    const old = o && o.ver === 2 && !o.eq; S = Object.assign(fresh(), o && o.ver === 2 ? o : {}); if (old) { S.eq.blade = (o.up || {}).blade || 0; if (o.st && o.st.spun > 0) S.up = Object.assign({}, S.up, { spinner: 1 }); } for (const k of ['eq', 'up', 'rb', 'mk', 'st', 'set', 'order', 'deals', 'hx', 'forms']) S[k] = Object.assign(fresh()[k], S[k]); while (S.pl.length < PL.length) S.pl.push({ open: false, own: [], b: [], est: {}, terra: [] }); S.pl.forEach(q => { q.terra = q.terra || []; });
+    const old = o && o.ver === 2 && !o.eq; S = Object.assign(fresh(), o && o.ver === 2 ? o : {}); if (old) { S.eq.blade = (o.up || {}).blade || 0; if (o.st && o.st.spun > 0) S.up = Object.assign({}, S.up, { spinner: 1 }); } for (const k of ['cel', 'eq', 'up', 'rb', 'mk', 'st', 'set', 'order', 'deals', 'hx', 'forms']) S[k] = Object.assign(fresh()[k], S[k]); while (S.pl.length < PL.length) S.pl.push({ open: false, own: [], b: [], est: {}, terra: [] }); S.pl.forEach(q => { q.terra = q.terra || []; });
     if (S.held) { S.rack.n++; S.rack.v += S.held.v; S.held = null; } if (!S.pl[0].open) openPlanet(0); S.pl.forEach((q, p) => { if (q.open) { q.b.forEach(b => { b.job = null; if (b.q) b.q = []; }); rewire(p); growHouse(p, 3); } }); R.gold = R.dance = R.bear = R.hear = null; R.rate = S.rate || 0; acc = { scrape: 0, spin: 0, sell: 0 }; crankAt = 0; calc(); return S;
   }
   const save = () => JSON.stringify(S, (k, v) => k[0] === '_' ? undefined : v);
   load();
-  return { get S() { return S; }, get M() { return M; }, G, R, T, on, emit, BEE, TOOL, NODE, fresh, load, save, tick, away, calc, buff, inSeason, count, plotsOwned, estates, biomesUsed, bestTree, points, placesOpen, hasDrum, byHand, press, spaceOpen, teamSize, effOf, demand, marketOpen, schemeCost, bribeCost, stake, betWorth, bet, scheme, bribe, at, byId,
+  return { get S() { return S; }, get M() { return M; }, G, R, T, on, emit, BEE, TOOL, NODE, fresh, load, save, tick, away, calc, buff, inSeason, count, plotsOwned, estates, biomesUsed, bestTree, points, placesOpen, cellCap, cellFull, cellWorth, store, uncork, hasDrum, byHand, press, spaceOpen, teamSize, effOf, demand, marketOpen, schemeCost, bribeCost, stake, betWorth, bet, scheme, bribe, at, byId,
     stat, frameValue, hiveRate, makeRate, armSecs, room, outType, estateRate, estateCost, kindCost, nodeCost, plotCost, toolCost, candleCost, combCost, beeCost, beeLevelCost, breedCost, forSale, ownsAll, unlocked, bulkOpen, why, foot, cells, reach, covers, sizeOf, canUp, build, pull, smoke, takeFrame, handScraped, drum, crank, get crankAt() { return crankAt; },
     rackCount: () => S.rack.n, rackMax, FORM, formCost, craveCost, sciRate, labRate, fine, answer, rooms, stage, roomCost, bio, alive, green, greenest, air, terraform, dead, sell, tankWorth, robotRate, toggleTeam, breed, pairKey, childOf, badge, jelly, earn, goldCatch, danceDone, bearHit, bearEats };
 })();
