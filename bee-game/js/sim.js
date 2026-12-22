@@ -21,7 +21,7 @@ const SIM = (() => {
       set: { sound: true, music: true, agent: true },
     };
   }
-  let S = fresh(), M = {}, slow = 0, jellyCool = 0, agentT = 0, cafeT = 0, crankAt = 0, acc = { scrape: 0, spin: 0, sell: 0 };
+  let S = fresh(), M = {}, slow = 0, jellyCool = 0, agentT = 0, cafeT = 0, crankAt = 0, acc = { scrape: 0, spin: 0, sell: 0, bio: 0 };
   const T = { gold: 60, dance: 80, bear: 240, hear: 150 }, FORM = Object.fromEntries(DATA.formulas.map(f => [f.id, f])), R = { hear: null, gold: null, dance: null, bear: null, rate: 0 };
   const buff = id => (S.buffs[id] || 0) > S.t, inSeason = id => DATA.seasons[S.season].id === id;
   const at = (p, t) => S.pl[p]._at && S.pl[p]._at[t], byId = (p, id) => S.pl[p]._id && S.pl[p]._id[id];
@@ -241,6 +241,8 @@ const SIM = (() => {
   function crank(t) { if (S.combs.n < 1 || !hasDrum()) return; const d = drum(); crankAt += t / d.turns; if (crankAt >= 1) { crankAt = 0; spun(d.cap); } }
   const tankWorth = () => S.tank.v * M.price * demand();
   function sell(n, hand) { const t = S.tank; n = Math.min(n, t.n); if (n < 1) return 0; const part = t.v * n / t.n, dm = hand ? demand() : Math.max(1, demand()), kp = hand ? 0 : stow(n, part), v = part * (1 - kp) * M.price * dm; t.n -= n; t.v -= part; if (t.n < 1) { t.n = 0; t.v = 0; } earn(v); S.st.sales++; if (!hand) got += v; if (hand && wave() > 1.4) badge('s_peak'); emit('sell', { v, n, hand }); return v; }
+  /* the bionic arm: strokes a second while you watch, frames a second while you are out */
+  const bionicPace = (l = S.up.bionic) => l ? M.blade * .9 * (.35 + .17 * l) : 0, bionicRate = (l = S.up.bionic) => l ? 1 / (1 / bionicPace(l) + 1.3) : 0; let inside = false;
   const robotRate = (id, l = S.rb[id]) => l ? .07 * Math.pow(1.55, l - 1) * M.robot : 0;
 
   /* ---- bees and visitors ---- */
@@ -277,6 +279,7 @@ const SIM = (() => {
     });
     if (S.hx.cafe && (cafeT += dt) >= 60) { cafeT = 0; jelly(1); }
     if (S.rb.scrape && S.rack.n >= 1) { acc.scrape += robotRate('scrape') * dt; if (acc.scrape >= 1) { acc.scrape--; const h = S.held, p = takeFrame(); S.combs.n++; S.combs.v += S.held.v; S.held = h; frames(1); S.wax += .4; emit('auto', p); } }
+    if (S.up.bionic && !inside && S.rack.n >= 1) { acc.bio += bionicRate() * dt; if (acc.bio >= 1) { acc.bio--; const h = S.held; takeFrame(); S.combs.n++; S.combs.v += S.held.v; S.held = h; frames(1); S.wax += 1; } }
     if (S.rb.spin && S.combs.n >= 1) { acc.spin += robotRate('spin') * dt; if (acc.spin >= 1) { const n = Math.floor(acc.spin); acc.spin -= n; spun(n); } }
     if (S.rb.sell && S.tank.n >= 1) { acc.sell += robotRate('sell') * dt; if (acc.sell >= 1) { const n = Math.floor(acc.sell); acc.sell -= n; sell(n, false); } }
     market(dt); R.rate += (got / dt - R.rate) * Math.min(1, dt / 15); if (R.rate < .001) R.rate = 0; keepR += (kept / dt - keepR) * Math.min(1, dt / 15); S.rate = R.rate + keepR; /* while you are away the crew sells what it would have stored */
@@ -290,13 +293,13 @@ const SIM = (() => {
   function away(secs) { const real = Math.min(secs, 8 * 3600), v = (S.rate || 0) * real * (real < 90 ? 1 : M.away); earn(v); S.pl.forEach((q, p) => q.open && q._hives.forEach(h => { h.r = Math.min(stat(p, h).cap, h.r + Math.floor(hiveRate(p, h) * real)); h.m = 0; })); return { secs, cash: v }; }
   function load(o) {
     const old = o && o.ver === 2 && !o.eq; S = Object.assign(fresh(), o && o.ver === 2 ? o : {}); if (old) { S.eq.blade = (o.up || {}).blade || 0; if (o.st && o.st.spun > 0) S.up = Object.assign({}, S.up, { spinner: 1 }); } for (const k of ['cel', 'eq', 'up', 'rb', 'mk', 'st', 'set', 'order', 'deals', 'hx', 'forms']) S[k] = Object.assign(fresh()[k], S[k]); while (S.pl.length < PL.length) S.pl.push({ open: false, own: [], b: [], est: {}, terra: [] }); S.pl.forEach(q => { q.terra = q.terra || []; });
-    if (S.held) { S.rack.n++; S.rack.v += S.held.v; S.held = null; } if (!S.pl[0].open) openPlanet(0); S.pl.forEach((q, p) => { if (q.open) { q.b.forEach(b => { b.job = null; if (b.q) b.q = []; }); rewire(p); growHouse(p, 3); } }); R.gold = R.dance = R.bear = R.hear = null; R.rate = S.rate || 0; acc = { scrape: 0, spin: 0, sell: 0 }; crankAt = 0; calc(); return S;
+    if (S.held) { S.rack.n++; S.rack.v += S.held.v; S.held = null; } if (!S.pl[0].open) openPlanet(0); S.pl.forEach((q, p) => { if (q.open) { q.b.forEach(b => { b.job = null; if (b.q) b.q = []; }); rewire(p); growHouse(p, 3); } }); R.gold = R.dance = R.bear = R.hear = null; R.rate = S.rate || 0; acc = { scrape: 0, spin: 0, sell: 0, bio: 0 }; crankAt = 0; calc(); return S;
   }
   const save = () => JSON.stringify(S, (k, v) => k[0] === '_' ? undefined : v);
   load();
   return { get S() { return S; }, get M() { return M; }, G, R, T, on, emit, BEE, TOOL, NODE, fresh, load, save, tick, away, calc, buff, inSeason, count, plotsOwned, estates, biomesUsed, bestTree, points, placesOpen, cellCap, cellFull, cellWorth, store, uncork, hasDrum, byHand, press, spaceOpen, teamSize, effOf, demand, marketOpen, schemeCost, bribeCost, stake, betWorth, bet, scheme, bribe, at, byId,
     stat, frameValue, hiveRate, makeRate, armSecs, room, outType, estateRate, estateCost, kindCost, nodeCost, plotCost, toolCost, candleCost, combCost, beeCost, beeLevelCost, breedCost, forSale, ownsAll, unlocked, bulkOpen, why, foot, cells, reach, covers, sizeOf, canUp, build, pull, smoke, takeFrame, handScraped, drum, crank, get crankAt() { return crankAt; },
-    rackCount: () => S.rack.n, rackMax, FORM, formCost, craveCost, sciRate, labRate, fine, answer, rooms, stage, roomCost, bio, alive, green, greenest, air, terraform, dead, sell, tankWorth, robotRate, toggleTeam, breed, pairKey, childOf, badge, jelly, earn, goldCatch, danceDone, bearHit, bearEats };
+    rackCount: () => S.rack.n, rackMax, FORM, formCost, craveCost, sciRate, labRate, fine, answer, rooms, stage, roomCost, bio, alive, green, greenest, air, terraform, dead, sell, tankWorth, robotRate, bionicPace, bionicRate, set inside(v) { inside = v; }, toggleTeam, breed, pairKey, childOf, badge, jelly, earn, goldCatch, danceDone, bearHit, bearEats };
 })();
 function fmt(n) {
   if (!isFinite(n)) return '0'; if (n < 1000) return n < 10 && n % 1 ? n.toFixed(1) : String(Math.floor(n));

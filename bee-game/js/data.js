@@ -191,6 +191,7 @@ DATA.tools = [
   { id: 'sq',      icon: 'squeegee', name: 'Squeegee',     max: 4,  base: 25,   k: 7, shed: 1,  desc: 'Pushes more honey at once.' },
   { id: 'spinner', icon: 'drum',   name: 'Honey spinner',  max: 1,  base: 45,   k: 1, shed: 1,  desc: 'Spins combs clean, several at a time.' },
   { id: 'drum',    icon: 'drum',   name: 'Extraction economy', max: 8, base: 70, k: 6, shed: 1, desc: 'Fewer turns, bigger loads. Spin Doctors +10%.' },
+  { id: 'bionic',  icon: 'bionic', name: 'Bionic arm',     max: 6,  base: 2500, k: 4.5, shed: 1, desc: 'Scrapes your own frame whenever you let go.' },
   { id: 'flowers', icon: 'flower', name: 'Growth stocks',  max: 60, base: 40,   k: 2.6,  desc: 'Every hive +8%.' },
   { id: 'comb',    icon: 'comb',   name: 'Deep pockets',   max: 60, base: 70,   k: 2.7,  desc: 'Every frame +15%.' },
   { id: 'servo',   icon: 'grab',   name: 'Arms race',      max: 30, base: 400,  k: 3.4,  desc: 'Every arm, drone and machine +10%.' },

@@ -1,14 +1,16 @@
 /* Humdinger: the honey house. Scrape wax off a hanging frame, crank the drum, fill the jar.
    The wax is a real height field: a canvas is painted black where the blade has been, and that canvas
-   drives displacement, bumps and cut-outs on the wax sheet. Robots use exactly the same scrape(). */
+   drives displacement, bumps and cut-outs on the wax sheet. The frame in front is yours alone. The robots have
+   their own line behind it, fed from the same rack, and a bionic arm can take over your blade when you let go. */
 const HOUSE = (() => {
   const W = 3.98, H = 2.32, A = .1505, DX = A * 1.7321, DY = A * 1.5, MW = 896, MH = 522;
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(34, 1.4, .1, 80), ray = new THREE.Raycaster();
   let F, cells = [], comb, honey, wax, mask, mctx, mtex, blade, bladeTier = -1, curl, curlR = 0, curlDist = 0, loose = [], curlGeos, crumbs, drops, runs = [], runM, coins, finds;
+  let ending = false, helped = false, frameGeo, rods, rail, dropGeo, combMat, lined = null, bay = null, line = null;
   let casks, glow, caskKey = ''; /* the cellar's barrels, one per level, with a honey window on the full ones */
   let drum, basket, crankG, motor, level, stream, jar, jarHoney, jars, rackM, arms = [], drone, room, light, narrow = false, FP = V3(-1.6, 2.0, 0), DP = V3(2.35, 0, .1), JP = V3(3.0, 0, 1.45), label;
-  let cur = null, state = 'empty', st = 0, press = null, last = null, dir = V3(1, 0, 0), hover = V3(.9, -.6, 0), idle = 9, combo = 0, comboT = 0, strokes = 0, left = 0, found = 0, speed = 0, auto = { u: 0, rest: 1 }, omega = 0, spinA = 0, flow = 0, fast = 0, wheel = null, sellPop = 0, droneT = 1, lvl = 0, jlvl = 0, key = false, keyU = 0, best = 0, foc = 'all', held = null, wantT = 0, wantF = 'all', asp = 1.4; const cp = V3(0, 3, 14), cl = V3(0, 2, 0);
-  const api = { scene, cam, onCombo: null, onDone: null, onFind: null, onNeed: null, get combo() { return combo; }, get armPos() { return arms[0] && arms[0].pos; }, get arms() { return arms; }, caskXY: () => scr(caskAt(0)), apart: (a, b) => apart(a, b), get cur() { return cur; }, get focus() { return foc; }, get flowing() { return state === 'squeeze' ? 1 - vol / vol0 : 0; }, setFocus(k) { if (k === 'drum' && SIM.byHand()) k = 'frame'; held = k; if (k) foc = wantF = k; }, get state() { return state; }, get progress() { return cur ? 1 - left / cells.length : 0; } };
+  let cur = null, state = 'empty', st = 0, press = null, last = null, dir = V3(1, 0, 0), hover = V3(.9, -.6, 0), idle = 9, combo = 0, comboT = 0, strokes = 0, left = 0, found = 0, speed = 0, bio = false, omega = 0, spinA = 0, flow = 0, fast = 0, wheel = null, sellPop = 0, droneT = 1, lvl = 0, jlvl = 0, key = false, keyU = 0, best = 0, foc = 'all', held = null, wantT = 0, wantF = 'all', asp = 1.4; const cp = V3(0, 3, 14), cl = V3(0, 2, 0);
+  const api = { scene, cam, onCombo: null, onDone: null, onFind: null, onNeed: null, get combo() { return combo; }, get line() { return line; }, get ending() { return ending; }, wet: () => wet(), get bionic() { return bio; }, get arms() { return arms; }, caskXY: () => scr(caskAt(0)), apart: (a, b) => apart(a, b), get cur() { return cur; }, get focus() { return foc; }, get flowing() { return state === 'squeeze' ? 1 - vol / vol0 : 0; }, setFocus(k) { if (k === 'drum' && SIM.byHand()) k = 'frame'; held = k; if (k) foc = wantF = k; }, get state() { return state; }, get progress() { return cur ? 1 - left / cells.length : 0; } };
   /* the honey on the comb: a sheet of thick liquid on a grid. Each spot holds a depth. It creeps down at a speed that grows with
      depth squared, evens out sideways, clings as a thin film, and the squeegee piles up whatever it meets in front of the rubber. */
   const NX = 100, NY = 58, GX = W / NX, GY = H / NY, FILM = .0045, SP = 15; let fl = new Float32Array(NX * NY), fq = new Float32Array(NX * NY), sheet, funnel, slope = [], ropes, spout = new Float32Array(SP), rate = new Float32Array(SP), vol = 0, vol0 = 1, sqTier = -1, pushed = 0, bow = 0, hand0 = null, FY = 2.35;
@@ -21,8 +23,8 @@ const HOUSE = (() => {
     // the frame
     F = new THREE.Group(); scene.add(F);
     const b = new Build(), wd = '#c98d4e', wl = '#dda565'; b.rbox(5.0, .27, .36, .05, wl, 0, H / 2 + .19, 0); b.rbox(.2, H + .3, .32, .04, wd, -W / 2 - .13, 0, 0); b.rbox(.2, H + .3, .32, .04, wd, W / 2 + .13, 0, 0); b.rbox(W + .46, .18, .32, .04, wd, 0, -H / 2 - .12, 0); b.box(W + .1, H + .1, .04, '#a85a10', 0, 0, -.12);
-    for (const k of [-1, 1]) { b.cyl(.028, .028, 3.4, 6, '#77707f', k * 2.36, H / 2 + 2.0, 0); b.tor(.1, .028, '#77707f', k * 2.36, H / 2 + .32, 0, 0, Math.PI / 2, 0, 14); }
-    F.add(b.mesh());
+    frameGeo = b.done(); for (const k of [-1, 1]) { b.tor(.1, .028, '#77707f', k * 2.36, H / 2 + .32, 0, 0, Math.PI / 2, 0, 14); }
+    F.add(b.mesh()); { const r = new Build(); for (const k of [-1, 1]) r.cyl(.028, .028, 1, 6, '#77707f', k * 2.36, .5, 0); rods = r.mesh(); rods.position.y = H / 2 + .3; F.add(rods); }
     const cols = 15, rows = 10, wall = new THREE.CylinderGeometry(A * .985, A * .985, .17, 6, 1, true); wall.rotateX(Math.PI / 2); wall.rotateZ(0);
     for (let r = 0; r < rows; r++) for (let c = 0; c < cols - (r % 2); c++) cells.push({ x: (c - (cols - 1) / 2 + (r % 2) * .5) * DX, y: (r - (rows - 1) / 2) * DY, on: false, pop: 0 });
     comb = new THREE.InstancedMesh(wall, new THREE.MeshStandardMaterial({ color: '#ffcf6b', roughness: .6, side: THREE.DoubleSide, envMap: MAT.env, envMapIntensity: .5 }), cells.length); comb.receiveShadow = true;
@@ -30,7 +32,7 @@ const HOUSE = (() => {
     for (let i = 0; i < dp.count; i++) { const x = dp.getX(i), y = dp.getY(i), a = Math.atan2(x, y), f = Math.cos(Math.PI / 6) / Math.cos(((a % (TAU / 6)) + TAU / 6) % (TAU / 6) - Math.PI / 6), z = dp.getZ(i) / (A * .93), k = Math.hypot(x, y) / (A * .93), r = Math.pow(k, .55) * A * .93 / Math.max(k * A * .93, 1e-6); dp.setXYZ(i, x * r * f, y * r * f, z * A * .42); } drop.computeVertexNormals(); honey = new THREE.InstancedMesh(drop, MAT.honey, cells.length); honey.receiveShadow = true;
     cells.forEach((k, i) => { O.position.set(k.x, k.y, 0); O.rotation.set(0, 0, 0); O.scale.set(1, 1, 1); O.updateMatrix(); comb.setMatrixAt(i, O.matrix); }); F.add(comb, honey); finds = new THREE.Group(); F.add(finds);
     // the honey sheet, and the funnel it runs into
-    { const g = new THREE.PlaneGeometry(W, H, NX - 1, NY - 1); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(NX * NY * 3), 3)); const m = MAT.honey.clone(); m.vertexColors = true; m.opacity = 1; m.transparent = false; m.roughness = .1; m.emissiveIntensity = .1; m.envMapIntensity = .8; sheet = new THREE.Mesh(g, m); sheet.visible = false; sheet.receiveShadow = true; sheet.frustumCulled = false; F.add(sheet); }
+    { const g = new THREE.PlaneGeometry(W, H, NX - 1, NY - 1); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(NX * NY * 3), 3)); const m = MAT.honey.clone(); m.vertexColors = true; m.opacity = 1; m.transparent = false; m.roughness = .1; m.emissiveIntensity = .1; m.envMapIntensity = .8; sheet = new THREE.Mesh(g, m); sheet.name = 'honeysheet'; sheet.visible = false; sheet.receiveShadow = true; sheet.frustumCulled = false; F.add(sheet); }
     { funnel = new THREE.Group(); const f = new Build(), a = Math.atan2(.3, 2.1), st = '#dfe3ec'; for (const k of [-1, 1]) { f.rbox(2.14, .05, .74, .02, st, k * 1.13, -.15, 0, 0, 0, k * a); f.rbox(2.14, .2, .05, .02, st, k * 1.13, -.07, -.36, 0, 0, k * a); f.rbox(.05, .24, .74, .02, st, k * 2.19, .06, 0); } f.cyl(.13, .085, .26, 24, st, 0, -.4, 0); f.tor(.13, .022, '#ffffff', 0, -.29, 0, Math.PI / 2); for (const k of [-1, 1]) f.box(.05, 1.1, .05, '#8b8494', k * 1.9, .42, -.34); funnel.add(f.mesh(MAT.metal)); for (const k of [-1, 1]) { const h = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 12, 0, TAU, 0, Math.PI / 2), MAT.honey); h.position.set(k * 1.05, -.12, 0); h.rotation.z = k * a; h.userData.k = 0; funnel.add(h); slope.push(h); } scene.add(funnel); }
     ropes = new THREE.InstancedMesh(new THREE.CylinderGeometry(.8, 1, 1, 14, 1), MAT.honey, SP * 2); ropes.frustumCulled = false; ropes.count = 0; scene.add(ropes);
     // the wax sheet
@@ -38,6 +40,7 @@ const HOUSE = (() => {
     wax = new THREE.Mesh(new THREE.PlaneGeometry(W, H, 168, 98), new THREE.MeshStandardMaterial({ envMap: MAT.env, envMapIntensity: .45, roughness: .62, displacementMap: mtex, displacementScale: .15, displacementBias: .03, bumpMap: mtex, bumpScale: 2.2, alphaMap: mtex, alphaTest: .3, side: THREE.DoubleSide })); wax.receiveShadow = true; F.add(wax);
 
     curlGeos = [1.3, 2.1, 3.0, 4.0].map(curlGeo); curl = new THREE.Mesh(curlGeos[0], new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: .6, envMap: MAT.env, envMapIntensity: .5 })); curl.castShadow = true; curl.visible = false; F.add(curl);
+    dropGeo = drop; combMat = comb.material;
     crumbs = new Bits(scene, new THREE.IcosahedronGeometry(.04, 0), new THREE.MeshStandardMaterial({ color: '#ffeab8', roughness: .7 }), 120);
     drops = new Bits(scene, new THREE.SphereGeometry(.055, 10, 8), MAT.honey, 90);
     coins = new Bits(scene, new THREE.CylinderGeometry(.13, .13, .035, 16), new THREE.MeshStandardMaterial({ color: '#ffc42e', metalness: .7, roughness: .25, envMap: MAT.env, envMapIntensity: 1.4 }), 60);
@@ -67,18 +70,19 @@ const HOUSE = (() => {
   }
   function miniFrame(capped) { const b = new Build(); b.rbox(1.0, .08, .1, .02, '#dda565', 0, .33, 0).box(.05, .6, .08, '#c98d4e', -.4, 0, 0).box(.05, .6, .08, '#c98d4e', .4, 0, 0).box(.84, .05, .08, '#c98d4e', 0, -.3, 0).box(.76, .56, .05, capped ? '#ffe9ae' : '#ffab1a', 0, 0, 0); return b; }
 
-  let roomKey = '';
+  let roomKey = ''; const railY = () => lined ? narrow ? 10.6 : 7.4 : 5.55;
   function setPlace(p) {
-    const s = SIM.S.season, PLN = DATA.planets[p], hb = DATA.biomes[PLN.home].g, C = { sky: [PLN.sky[0], PLN.sky[1], PLN.sky[1]], hill: shade((hb[s] || hb[0])[0], -.14), g: hb[s] || hb[0], space: PLN.space && p !== 2 }, k = p + '-' + s; if (k === roomKey) return; roomKey = k; honeyTone(p);
+    const s = SIM.S.season, PLN = DATA.planets[p], hb = DATA.biomes[PLN.home].g, C = { sky: [PLN.sky[0], PLN.sky[1], PLN.sky[1]], hill: shade((hb[s] || hb[0])[0], -.14), g: hb[s] || hb[0], space: PLN.space && p !== 2 }, k = p + '-' + s + '-' + !!lined; if (k === roomKey) return; roomKey = k; honeyTone(p);
     if (room) { scene.remove(room); room.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
     room = new THREE.Group(); const sp = !!PLN.space, wallC = PLN.wall, b = new Build(), gl = new Build(), top = sp ? '#dcd8e6' : '#b9774a';
     scene.background = new THREE.Color(shade(wallC, -.25));
     b.box(26, 14, .3, wallC, 0, 4, -3.2); for (let i = 0; i < 27; i++) b.box(sp ? .03 : .05, 14, .04, shade(wallC, -.16), -13 + i * 1.0, 4, -3.03); if (!sp) b.box(26, .16, .2, shade(wallC, .25), 0, 1.7, -3);
     b.rbox(22, .3, 7, .06, top, 0, -.16, .4); for (let i = 0; i < 6; i++) b.box(22, .01, .03, shade(top, -.25), 0, -.005, -2.2 + i * 1.05); b.box(22, 3, .2, shade(top, -.35), 0, -1.8, 3.6);
-    b.rbox(22, .16, .2, .04, '#77707f', 0, 5.55, 0); b.rbox(22, .1, .34, .03, '#5b5566', 0, 5.66, 0);
+    b.rbox(22, .16, .2, .04, '#77707f', 0, railY(), 0); b.rbox(22, .1, .34, .03, '#5b5566', 0, railY() + .11, 0);
     // window onto the territory outside
     const wt = tex(256, 256, (c, w, h) => { const g = c.createLinearGradient(0, 0, 0, h); C.sky.forEach((k, i) => g.addColorStop(i / 2 * .8, k)); c.fillStyle = g; c.fillRect(0, 0, w, h); c.fillStyle = C.hill; c.beginPath(); c.arc(60, 270, 120, 0, 7); c.fill(); c.fillStyle = C.g[0]; c.beginPath(); c.arc(200, 300, 130, 0, 7); c.fill(); if (C.space) { c.fillStyle = '#fff'; const r = rng(3); for (let i = 0; i < 40; i++) c.fillRect(r() * w, r() * 140, 2, 2); } });
-    const wx = narrow ? 1.5 : 2.6, wy = narrow ? 5.1 : 3.75, win = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 1.9), new THREE.MeshBasicMaterial({ map: wt })); win.position.set(wx, wy, -2.98); room.add(win); for (const [w, h, x, y] of [[2.6, .16, 0, 1.0], [2.8, .2, 0, -1.02], [.16, 2.1, -1.2, 0], [.16, 2.1, 1.2, 0], [.09, 1.9, 0, 0], [2.3, .09, 0, 0]]) b.rbox(w, h, .2, .03, sp ? '#dcd8e6' : '#fff3dc', wx + x, wy + y, -2.92);
+    if (lined && narrow) { const y0 = 5.3; b.box(5.6, .22, .05, '#ffc42e', BP.x, y0, -3); for (let i = 0; i < 12; i++) b.box(.2, .24, .06, '#2a1533', BP.x + (i - 5.5) * .46, y0, -2.995, 0, 0, -.6); }
+    const wx = narrow ? 1.5 : 2.6, wy = narrow ? 5.1 : 3.75, win = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 1.9), new THREE.MeshBasicMaterial({ map: wt })); win.position.set(wx, wy, -2.98); if (!lined) room.add(win); if (!lined) for (const [w, h, x, y] of [[2.6, .16, 0, 1.0], [2.8, .2, 0, -1.02], [.16, 2.1, -1.2, 0], [.16, 2.1, 1.2, 0], [.09, 1.9, 0, 0], [2.3, .09, 0, 0]]) b.rbox(w, h, .2, .03, sp ? '#dcd8e6' : '#fff3dc', wx + x, wy + y, -2.92);
     const sx = narrow ? -1.8 : -3.6; b.rbox(3.0, .12, .7, .03, shade(top, .1), sx, narrow ? 2.05 : 3.1, -2.65); const cols = ['#ffb300', '#f08a0c', '#f7d070', '#ff9ad8', '#5fe0c8']; for (let i = 0; i < 6; i++) { const y = narrow ? 2.11 : 3.16; gl.cyl(.19, .19, .42, 14, cols[(i + p) % 5], sx - 1.2 + i * .48, y + .21, -2.6); b.cyl(.17, .17, .1, 14, i % 2 ? '#fff3dc' : '#d9286b', sx - 1.2 + i * .48, y + .47, -2.6); }
     room.add(b.mesh(MAT.std, false), gl.mesh(MAT.gloss)); scene.add(room);
     label.material.map = tex(420, 160, (c, w, h) => { c.fillStyle = '#fff6e2'; c.fillRect(0, 0, w, h); c.fillStyle = '#d9286b'; c.fillRect(0, 0, w, 14); c.fillRect(0, h - 14, w, 14); c.fillStyle = '#2a1533'; c.textAlign = 'center'; c.font = '800 54px ' + FONT; c.fillText('HUMDINGER', w / 2, 76, w - 40); c.font = '600 32px ' + FONT; c.fillText(DATA.biomes[PLN.home].honey, w / 2, 122, w - 40); }); label.material.needsUpdate = true;
@@ -88,35 +92,41 @@ const HOUSE = (() => {
     const n = aspect < 1.12; if (n !== narrow) { narrow = n; roomKey = ''; }
     FP.set(n ? 0 : -1.62, n ? 3.72 : 2.35, 0); DP.set(n ? -1.25 : 2.3, 0, n ? .75 : 0); JP.set(n ? 1.15 : 3.7, 0, n ? 1.7 : 1.5); if (n) JP.set(-1.25, 0, 2.05); else JP.set(2.3, 0, 1.38);
     hand0 = null; bench(true); drum.position.copy(DP); drum.scale.setScalar(n ? .92 : 1); jar.scale.setScalar(.78);
+    if (lined !== null) placeBay();
 asp = aspect; cam.aspect = aspect; cam.updateProjectionMatrix(); look(1); setPlace(cur ? cur.p : SIM.S.cur);
   }
 
   /* the jar stands under the drum, or under the funnel while honey is pushed by hand */
   function bench(snap, dt = 0) {
     const h = SIM.byHand(), n = narrow; if (h !== hand0) { hand0 = h; if (h) JP.set(FP.x, 0, 0); else if (n) JP.set(-1.25, 0, 2.05); else JP.set(2.3, 0, 1.38); }
-    FY = n ? 3.72 : h ? 2.82 : SIM.S.rb.scrape ? 2.6 : 2.35; FP.y = snap ? FY : damp(FP.y, FY, 6, dt); if (snap) jar.position.copy(JP); else jar.position.lerp(JP, 1 - Math.exp(-dt * 7)); drum.visible = SIM.hasDrum(); funnel.visible = h; funnel.position.set(FP.x, FP.y - H / 2 - .3, 0);
+    FY = n ? 3.72 : h ? 2.82 : 2.35; FP.y = snap ? FY : damp(FP.y, FY, 6, dt); if (snap) jar.position.copy(JP); else jar.position.lerp(JP, 1 - Math.exp(-dt * 7)); drum.visible = SIM.hasDrum(); funnel.visible = h; funnel.position.set(FP.x, FP.y - H / 2 - .3, 0);
   }
 
   /* ---- honey by hand ---- */
   const sqW = () => W * DATA.squeegees[Math.min(SIM.S.up.sq, SIM.S.eq.sq)].w;
   function pour() { // fill the comb: a dome of honey in every cell
-    fl.fill(0); vol0 = 0; for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) { const x = (i + .5) * GX - W / 2, y = H / 2 - (j + .5) * GY; let d = 9; for (const k of cells) { const q = (k.x - x) ** 2 + (k.y - y) ** 2; if (q < d) d = q; } const v = d < A * A * 1.1 ? .034 + .034 * Math.max(0, 1 - d / (A * A)) + Math.random() * .004 : .012; fl[j * NX + i] = v; vol0 += v; } vol = vol0; spout.fill(0); rate.fill(0); pushed = 0; bow = 0; runs = []; sheet.material.color.copy(MAT.honey.color); sheet.material.emissive.copy(MAT.honey.emissive);
+    fl.fill(0); ending = false; while (finds.children.length) finds.remove(finds.children[0]); vol0 = 0; for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) { const x = (i + .5) * GX - W / 2, y = H / 2 - (j + .5) * GY; let d = 9; for (const k of cells) { const q = (k.x - x) ** 2 + (k.y - y) ** 2; if (q < d) d = q; } const v = d < A * A * 1.1 ? .034 + .034 * Math.max(0, 1 - d / (A * A)) + Math.random() * .004 : .012; fl[j * NX + i] = v; vol0 += v; } vol = vol0; spout.fill(0); rate.fill(0); pushed = 0; bow = 0; runs = []; sheet.material.color.copy(MAT.honey.color); sheet.material.emissive.copy(MAT.honey.emissive);
   }
   function fall(i, v) { spout[Math.min(SP - 1, Math.floor(i / NX * SP))] += v; vol -= v; }
+  const PILE = .2; // the most honey one spot can hold up before it spills over
+  function heap(I, J, v) { // lay v down in front of the rubber, spread over its neighbours, never as a needle
+    for (let d = 0; v > 1e-6; d++) { const j = J + Math.floor(d / 4); if (j >= NY || d > 40) { fall(I, v); return; } const r = d % 4; for (const i of r ? [I - r, I + r] : [I]) { if (i < 0 || i >= NX) continue; const c = j * NX + i, t = Math.min(v, Math.max(0, PILE - fl[c]) * .5); fl[c] += t; v -= t; } }
+  }
+  function wet() { let n = 0; for (let c = 0; c < fl.length; c++) if (fl[c] > FILM * 1.6) n++; return n / fl.length; } // share of the comb still to be wiped
   function wipe(a, b) { // drag the rubber from a to b
     const dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy); if (L < .004) return 0; const ux = dx / L, uy = dy / L; dir.x = lerp(dir.x, ux, Math.min(1, L * 5)); dir.y = lerp(dir.y, uy, Math.min(1, L * 5)); if (dir.x * ux + dir.y * uy < -.2) dir.set(ux, uy, 0); dir.normalize();
     const w = sqW(), nx = -dir.y, ny = dir.x, n = Math.ceil(L / (GY * .8)), m = Math.ceil(w / (GX * .62)); let got = 0;
-    for (let s = 1; s <= n; s++) { const px = a.x + dx * s / n, py = a.y + dy * s / n; for (let k = 0; k <= m; k++) { const o = (k / m - .5) * w, x = px + nx * o, y = py + ny * o; for (let back = 0; back < (s === 1 ? 6 : 2); back++) { const i = Math.floor((x - dir.x * GX * back + W / 2) / GX), j = Math.floor((H / 2 - y + dir.y * GY * back) / GY); if (i < 0 || j < 0 || i >= NX || j >= NY) continue; const c = j * NX + i, t = fl[c] - FILM; if (t <= 0) continue; fl[c] = FILM; got += t; const I = clamp(Math.floor((x + dir.x * GX * 1.7 + W / 2) / GX), 0, NX - 1), J = Math.floor((H / 2 - y - dir.y * GY * 1.7) / GY); if (J >= NY) fall(I, t); else fl[Math.max(0, J) * NX + I] += t; } } }
+    for (let s = 1; s <= n; s++) { const px = a.x + dx * s / n, py = a.y + dy * s / n; for (let k = 0; k <= m; k++) { const o = (k / m - .5) * w, x = px + nx * o, y = py + ny * o; for (let back = 0; back < (s === 1 ? 6 : 2); back++) { const i = Math.floor((x - dir.x * GX * back + W / 2) / GX), j = Math.floor((H / 2 - y + dir.y * GY * back) / GY); if (i < 0 || j < 0 || i >= NX || j >= NY) continue; const c = j * NX + i, t = fl[c] - FILM; if (t <= 0) continue; fl[c] = FILM; got += t; const I = clamp(Math.floor((x + dir.x * GX * 1.7 + W / 2) / GX), 0, NX - 1), J = Math.floor((H / 2 - y - dir.y * GY * 1.7) / GY); if (J >= NY) fall(I, t); else heap(I, Math.max(0, J), t); } } }
     bow = Math.max(bow, Math.min(1, got * 1.6)); pushed += got; return L;
   }
   function creep(dt) { // gravity and levelling, on the whole sheet
     const g = 15 * dt / GY, d = 9 * dt / (GX * GX); fq.set(fl);
-    for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) { const c = j * NX + i, h = fl[c]; if (h > FILM) { const f = Math.min((h - FILM * .8) * .24, g * h * h * h); fq[c] -= f; if (j < NY - 1) fq[c + NX] += f; else fall(i, f); }
-      if (i < NX - 1) { const e = fl[c + 1], a = (h + e) * .5, f = (h - e) * Math.min(.2, d * a * a * a); fq[c] -= f; fq[c + 1] += f; } if (j < NY - 1) { const e = fl[c + NX], a = (h + e) * .5, f = (h - e) * Math.min(.2, d * a * a * a); fq[c] -= f; fq[c + NX] += f; } }
+    for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) { const c = j * NX + i, h = fl[c]; if (h > FILM) { const f = Math.min((h - FILM * .8) * .2, g * h * h * h); fq[c] -= f; if (j < NY - 1) fq[c + NX] += f; else fall(i, f); }
+      if (i < NX - 1) { const e = fl[c + 1], a = (h + e) * .5, f = (h - e) * Math.min(.18, d * a * a * a); fq[c] -= f; fq[c + 1] += f; } if (j < NY - 1) { const e = fl[c + NX], a = (h + e) * .5, f = (h - e) * Math.min(.18, d * a * a * a); fq[c] -= f; fq[c + NX] += f; } }
     const t = fl; fl = fq; fq = t;
   }
   function skin() { // depth to surface: thin honey sits down inside the cells, thick honey covers them
-    const P = sheet.geometry.attributes.position, N = sheet.geometry.attributes.normal, C = sheet.geometry.attributes.color, z = h => h < .022 ? -.045 + h * 5.4 : .062 + (h - .022) * 1.15; for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) { const c = j * NX + i, l = i ? fl[c - 1] : fl[c], r = i < NX - 1 ? fl[c + 1] : fl[c], u = j ? fl[c - NX] : fl[c], v = j < NY - 1 ? fl[c + NX] : fl[c], h = (fl[c] * 2 + l + r + u + v) / 6; P.array[c * 3 + 2] = z(h); const nx = (z(l) - z(r)) / (2 * GX), ny = (z(v) - z(u)) / (2 * GY), k = 1 / Math.hypot(nx, ny, 1); N.array[c * 3] = nx * k; N.array[c * 3 + 1] = ny * k; N.array[c * 3 + 2] = k; const q = clamp(h / .22); C.array[c * 3] = .86 - .3 * q; C.array[c * 3 + 1] = .7 - .46 * q; C.array[c * 3 + 2] = .5 - .46 * q; } P.needsUpdate = N.needsUpdate = C.needsUpdate = true;
+    const P = sheet.geometry.attributes.position, N = sheet.geometry.attributes.normal, C = sheet.geometry.attributes.color, z = h => h < .022 ? -.045 + h * 5.4 : .062 + .24 * (1 - Math.exp((.022 - h) * 5)); for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) { const c = j * NX + i, l = i ? fl[c - 1] : fl[c], r = i < NX - 1 ? fl[c + 1] : fl[c], u = j ? fl[c - NX] : fl[c], v = j < NY - 1 ? fl[c + NX] : fl[c], h = (fl[c] * 2 + l + r + u + v) / 6; P.array[c * 3 + 2] = z(h); const nx = (z(l) - z(r)) / (2 * GX), ny = (z(v) - z(u)) / (2 * GY), k = 1 / Math.hypot(nx, ny, 1); N.array[c * 3] = nx * k; N.array[c * 3 + 1] = ny * k; N.array[c * 3 + 2] = k; const q = clamp(h / .22); C.array[c * 3] = .86 - .3 * q; C.array[c * 3 + 1] = .7 - .46 * q; C.array[c * 3 + 2] = .5 - .46 * q; } P.needsUpdate = N.needsUpdate = C.needsUpdate = true;
   }
   function drip(dt, t) { // ropes from the frame to the funnel, then down the slopes to the spout
     let n = 0, all = 0; const y0 = FP.y - H / 2 - .2, half = [0, 0]; for (let i = 0; i < SP; i++) { const out = spout[i] * (1 - Math.exp(-dt * 9)); spout[i] -= out; rate[i] = damp(rate[i], out / Math.max(dt, .001), 9, dt); all += rate[i]; const x = ((i + .5) / SP - .5) * W; half[x < 0 ? 0 : 1] += rate[i]; if (rate[i] < .035) continue; const r = Math.min(.085, .014 + Math.sqrt(rate[i]) * .021), y1 = funnel.position.y - .27 + Math.abs(x) * .143, wob = Math.sin(t * 5 + i * 2) * .012; O.position.set(FP.x + x + wob, (y0 + y1) / 2, .1); O.rotation.set(0, 0, wob * .8); O.scale.set(r, y0 - y1 + .04, r); O.updateMatrix(); ropes.setMatrixAt(n++, O.matrix); O.position.set(FP.x + x, y1 + .02, .1); O.scale.set(r * 2.6, .03, r * 2.4); O.updateMatrix(); ropes.setMatrixAt(n++, O.matrix); }
@@ -124,25 +134,31 @@ asp = aspect; cam.aspect = aspect; cam.updateProjectionMatrix(); look(1); setPla
   }
 
   /* the camera leans in on the job at hand: the frame, then the drum, then the jar */
-  const has = k => k === 'frame' ? !!(cur && !cur.auto) || SIM.S.rack.n > 0 || SIM.byHand() && SIM.S.combs.n >= 1 : k === 'drum' ? SIM.S.combs.n >= 1 && !SIM.byHand() : k === 'jar' ? SIM.S.tank.n >= 1 : true;
-  function nextJob() { const R = SIM.S.rb; if (R.scrape && (R.spin || SIM.S.rack.n > 0 || cur && cur.auto)) return 'all'; /* a robot is at work: stand back far enough to see it */ return cur && !cur.auto || SIM.S.rack.n > 0 && !R.scrape || SIM.byHand() && SIM.S.combs.n >= 1 ? 'frame' : has('drum') && !R.spin ? 'drum' : has('jar') && !R.sell ? 'jar' : 'all'; }
+  const has = k => k === 'frame' ? !!cur || SIM.S.rack.n > 0 || SIM.byHand() && SIM.S.combs.n >= 1 : k === 'drum' ? SIM.S.combs.n >= 1 && !SIM.byHand() : k === 'jar' ? SIM.S.tank.n >= 1 : true;
+  function nextJob() { const R = SIM.S.rb; return has('frame') ? 'frame' : has('drum') && !R.spin ? 'drum' : has('jar') && !R.sell ? 'jar' : 'all'; }
   function look(k) {
-    const n = narrow, [x, y, w, h] = { all: n ? [0, 2.42, 5.5, 6.9] : SIM.S.rb.scrape ? [.3, 2.72, 9.2, 7.1] : [.3, 1.93, 9.2, 5], frame: SIM.byHand() ? n ? [0, 2.6, 4.75, 5.4] : [FP.x + .3, 1.95, 6.6, 5.2] : n ? [0, 3.35, 4.75, 4.6] : [FP.x + .2, 2.2, 6.2, 3.95], drum: n ? [DP.x + .1, 1.25, 3.5, 4.2] : [DP.x + .1, 1.35, 5, 3.9], jar: n ? [JP.x + .15, .85, 2.7, 3.4] : [JP.x + .5, .8, 4.2, 2.9] }[foc === 'frame' && SIM.S.rb.scrape ? 'all' : foc], t = Math.tan(17 * Math.PI / 180), d = Math.max(h / 2 / t, w / 2 / t / asp);
+    const n = narrow, [x, y, w, h] = lined && (foc === 'all' || foc === 'frame') ? n ? [0, 3.95, 5.3, 9.6] : [.25, 2.85, 8.9, 6.2] : { all: n ? [0, 2.42, 5.5, 6.9] : [.3, 1.93, 9.2, 5], frame: SIM.byHand() ? n ? [0, 2.6, 4.75, 5.4] : [FP.x + .3, 1.95, 6.6, 5.2] : n ? [0, 3.35, 4.75, 4.6] : [FP.x + .2, 2.2, 6.2, 3.95], drum: n ? [DP.x + .1, 1.25, 3.5, 4.2] : [DP.x + .1, 1.35, 5, 3.9], jar: n ? [JP.x + .15, .85, 2.7, 3.4] : [JP.x + .5, .8, 4.2, 2.9] }[foc], t = Math.tan(17 * Math.PI / 180), d = Math.max(h / 2 / t, w / 2 / t / asp);
     cp.lerp(V3(x, y + (n ? 1.28 : 1.17) * (foc === 'all' ? 1 : .7), d + .4 + (foc === 'jar' ? 1.2 : foc === 'drum' ? .6 : 0)), k); cl.lerp(V3(x, y, foc === 'jar' ? 1 : 0), k); cam.position.copy(cp); cam.lookAt(cl); cam.updateMatrixWorld();
   }
 
   /* ---- a fresh frame ---- */
-  function newFrame(p, isAuto, bare) { // bare: already scraped, only the honey is left
-    cur = { p, auto: isAuto, bare }; dir.set(bare ? 0 : 1, bare ? -1 : 0, 0); wax.visible = !bare; honey.visible = !bare; sheet.visible = !!bare; setPlace(p); const T = DATA.planets[p], r = Math.random;
-    if (!waxTex[p]) waxTex[p] = tex(MW, MH, (c, w, h) => { c.fillStyle = T.wax; c.fillRect(0, 0, w, h); const rr = rng(p + 2); for (const k of cells) { const x = (k.x / W + .5) * w, y = (.5 - k.y / H) * h, R = A / W * w, g = c.createRadialGradient(x, y, 0, x, y, R); g.addColorStop(0, shade(T.wax, .3 * rr())); g.addColorStop(.7, T.wax); g.addColorStop(1, shade(T.tone[0], .25)); c.globalAlpha = .55 + rr() * .4; c.fillStyle = g; c.beginPath(); for (let i = 0; i < 6; i++) c.lineTo(x + Math.sin(i * TAU / 6) * R, y + Math.cos(i * TAU / 6) * R); c.fill(); } c.globalAlpha = 1; });
-    wax.material.map = waxTex[p]; wax.material.needsUpdate = true;
-    mctx.globalCompositeOperation = 'source-over'; mctx.fillStyle = '#a4a4a4'; mctx.fillRect(0, 0, MW, MH);
-    for (const k of cells) { const x = (k.x / W + .5) * MW, y = (.5 - k.y / H) * MH, R = A / W * MW, g = mctx.createRadialGradient(x, y, 0, x, y, R), v = 215 + r() * 38 | 0; g.addColorStop(0, `rgb(${v},${v},${v})`); g.addColorStop(.6, `rgb(${v - 14},${v - 14},${v - 14})`); g.addColorStop(1, '#9a9a9a'); mctx.fillStyle = g; mctx.beginPath(); mctx.arc(x, y, R * .96, 0, 7); mctx.fill(); }
-    mctx.strokeStyle = 'rgba(255,255,255,.22)'; mctx.lineWidth = 2; for (let i = 0; i < 40; i++) { let x = r() * MW, y = r() * MH; mctx.beginPath(); mctx.moveTo(x, y); for (let j = 0; j < 4; j++) mctx.lineTo(x += (r() - .5) * 50, y += (r() - .5) * 40); mctx.stroke(); }
-    mtex.needsUpdate = true; left = cells.length; found = 0; strokes = 0; best = 0; auto.u = 0; keyU = 0; runs = [];
+  function waxLook(p) { // capped comb, painted once per planet
+    const T = DATA.planets[p]; if (!waxTex[p]) waxTex[p] = tex(MW, MH, (c, w, h) => { c.fillStyle = T.wax; c.fillRect(0, 0, w, h); const rr = rng(p + 2); for (const k of cells) { const x = (k.x / W + .5) * w, y = (.5 - k.y / H) * h, R = A / W * w, g = c.createRadialGradient(x, y, 0, x, y, R); g.addColorStop(0, shade(T.wax, .3 * rr())); g.addColorStop(.7, T.wax); g.addColorStop(1, shade(T.tone[0], .25)); c.globalAlpha = .55 + rr() * .4; c.fillStyle = g; c.beginPath(); for (let i = 0; i < 6; i++) c.lineTo(x + Math.sin(i * TAU / 6) * R, y + Math.cos(i * TAU / 6) * R); c.fill(); } c.globalAlpha = 1; });
+    return waxTex[p];
+  }
+  function capMask(c, w, h) { // white is wax, black is where a blade has been
+    const r = Math.random; c.fillStyle = '#a4a4a4'; c.fillRect(0, 0, w, h);
+    for (const k of cells) { const x = (k.x / W + .5) * w, y = (.5 - k.y / H) * h, R = A / W * w, g = c.createRadialGradient(x, y, 0, x, y, R), v = 215 + r() * 38 | 0; g.addColorStop(0, `rgb(${v},${v},${v})`); g.addColorStop(.6, `rgb(${v - 14},${v - 14},${v - 14})`); g.addColorStop(1, '#9a9a9a'); c.fillStyle = g; c.beginPath(); c.arc(x, y, R * .96, 0, 7); c.fill(); }
+    c.strokeStyle = 'rgba(255,255,255,.22)'; c.lineWidth = w / 448; for (let i = 0; i < 40; i++) { let x = r() * w, y = r() * h; c.beginPath(); c.moveTo(x, y); for (let j = 0; j < 4; j++) c.lineTo(x += (r() - .5) * w * .056, y += (r() - .5) * h * .077); c.stroke(); }
+  }
+  function newFrame(p, bare) { // bare: already scraped, only the honey is left
+    cur = { p, bare }; dir.set(bare ? 0 : 1, bare ? -1 : 0, 0); wax.visible = !bare; honey.visible = !bare; sheet.visible = !!bare; setPlace(p); const r = Math.random;
+    wax.material.map = waxLook(p); wax.material.needsUpdate = true;
+    mctx.globalCompositeOperation = 'source-over'; capMask(mctx, MW, MH);
+    mtex.needsUpdate = true; left = cells.length; found = 0; strokes = 0; best = 0; helped = false; keyU = 0; runs = [];
     while (finds.children.length) finds.remove(finds.children[0]);
     cells.forEach((k, i) => { k.on = !!bare; k.pop = 0; k.find = null; O.position.set(k.x, k.y, .02); O.rotation.set(0, 0, 0); O.scale.setScalar(.8); O.updateMatrix(); honey.setMatrixAt(i, O.matrix); }); honey.instanceMatrix.needsUpdate = true;
-    if (bare) { left = 0; pour(); skin(); } else if (!isAuto) { // things hidden under the wax
+    if (bare) { left = 0; pour(); skin(); } else { // things hidden under the wax
       const pick = () => cells[r() * cells.length | 0], put = (type, g) => { const k = pick(); if (k.find) return; k.find = type; g.position.set(k.x, k.y, .045); finds.add(g); k.g = g; };
       const ball = (c, s) => { const m = new THREE.Mesh(new THREE.SphereGeometry(A * s, 14, 10), new THREE.MeshPhysicalMaterial({ color: c, roughness: .15, clearcoat: 1, envMap: MAT.env, emissive: c, emissiveIntensity: .18 })); m.scale.z = .6; return m; };
       if (r() < .42 || SIM.S.st.hand === 2) put('jelly', ball('#ffffff', 1.05)); if (r() < .7) for (let i = 0; i < 1 + r() * 3; i++) put('pollen', ball(['#ff7a1a', '#c94fd8', '#5cc04a'][r() * 3 | 0], .95));
@@ -165,12 +181,12 @@ asp = aspect; cam.aspect = aspect; cam.updateProjectionMatrix(); look(1); setPla
     return L;
   }
   function uncap(k, i, hand) {
-    k.on = true; k.pop = .001; left--; combo = comboT > 0 ? combo + 1 : 1; comboT = .7; if (hand) { best = Math.max(best, combo); if (api.onCombo) api.onCombo(combo); }
-    if (hand) SND.cell(combo); else if (Math.random() < .12) SND.cell(i % 40);
+    k.on = true; k.pop = .001; left--; combo = comboT > 0 ? combo + 1 : 1; comboT = .7; if (hand && !bio) { best = Math.max(best, combo); if (api.onCombo) api.onCombo(combo); }
+    if (hand && !bio) SND.cell(combo); else if (Math.random() < .25) SND.cell(i % 40);
     const wp = F.localToWorld(V3(k.x, k.y, .16));
     if (Math.random() < .55) crumbs.add({ p: wp.clone(), v: V3(dir.x * 1.4 + (Math.random() - .5) * 1.6, 1 + Math.random() * 1.8, 1 + Math.random() * 1.6), s: .5 + Math.random() * 1.1, floor: .03, life: 2.6 });
     if (Math.random() < .16) runs.push({ x: k.x, y: k.y, v: 0, s: .7 + Math.random() * .7, max: .25 + Math.random() * .7, w: Math.random() * 6 });
-    if (k.find) { if (hand) { found++; if (k.find === 'jelly') { SIM.jelly(Math.ceil(SIM.M.jelly)); SND.jelly(); } else if (k.find === 'ring') SIM.badge('s_ring'); if (api.onFind) api.onFind(k.find, wp); } k.g.userData.pop = 1; }
+    if (k.find) { if (hand) { found++; if (k.find === 'jelly') { SIM.jelly(Math.ceil(SIM.M.jelly)); SND.jelly(); } else if (k.find === 'ring') SIM.badge('s_ring'); if (api.onFind && !bio) api.onFind(k.find, wp); } k.g.userData.pop = 1; }
   }
   function dropCurl() {
     if (curl.visible && curlR > .07) {
@@ -183,12 +199,13 @@ asp = aspect; cam.aspect = aspect; cam.updateProjectionMatrix(); look(1); setPla
   function setRubber() { // the squeegee: a rubber lip in a coloured channel
     const t = Math.min(SIM.S.up.sq, SIM.S.eq.sq); if (t === sqTier) return; sqTier = t; const g = blade.rub; while (g.children.length) g.remove(g.children[0]); const b = new Build(), w = sqW(), c = DATA.squeegees[t].col; b.rbox(w, .22, .035, .012, '#33283f', 0, .11, 0); b.rbox(w * 1.01, .13, .12, .04, c, 0, .25, 0); for (const k of [-1, 1]) b.sph(.066, shade(c, -.2), k * w / 2, .25, 0); b.rbox(Math.min(.5, w * .6), .16, .1, .04, '#e4e7ee', 0, .36, 0); b.cyl(.05, .05, .36, 14, '#e4e7ee', 0, .56, 0).cyl(.095, .08, .8, 18, c, 0, 1.08, 0).sph(.1, c, 0, 1.48, 0).tor(.09, .018, '#fff6e2', 0, .74, 0).tor(.09, .018, '#fff6e2', 0, 1.36, 0); g.add(b.mesh(MAT.gloss));
   }
-  function setBlade() {
-    const t = Math.min(SIM.S.up.blade, SIM.S.eq.blade); if (t === bladeTier) return; bladeTier = t; if (blade && blade.parent) blade.parent.remove(blade); blade = new THREE.Group(); const b = new Build(), gl = new Build();
+  function bladeMesh(t) {
+    const blade = new THREE.Group(), b = new Build(), gl = new Build();
     const steel = ['#d9dde6', '#e4e7ee', '#f0c9a8', '#cfd6e6', '#ff9a4a', '#dffcff'][t], hc = ['#8a5a3c', '#d9286b', '#33283f', '#2aa5a0', '#33283f', '#f4f4f8'][t];
     b.box(1, .5, .025, steel, 0, .27, 0); b.box(1, .05, .012, '#ffffff', 0, .03, 0); b.box(1.0, .1, .07, shade(steel, -.3), 0, .53, 0); blade.plate = b.mesh(MAT.metal); if (t >= 4 || t === 2) { gl.box(1, .05, .034, t === 5 ? '#7ff7ff' : t === 4 ? '#ff5a1a' : '#ffb37a', 0, .025, 0); blade.edge = gl.mesh(MAT.glow, false); blade.plate.add(blade.edge); }
-    const h = new Build(); h.cyl(.06, .05, .2, 10, '#77707f', 0, .62, 0).cyl(.085, .075, .75, 14, hc, 0, 1.06, 0).sph(.09, hc, 0, 1.44, 0).tor(.085, .018, '#ffc42e', 0, .74, 0); const hm = h.mesh(MAT.gloss); blade.handle = hm; blade.add(blade.plate, hm); blade.rub = new THREE.Group(); blade.add(blade.rub); sqTier = -1; F.add(blade);
+    const h = new Build(); h.cyl(.06, .05, .2, 10, '#77707f', 0, .62, 0).cyl(.085, .075, .75, 14, hc, 0, 1.06, 0).sph(.09, hc, 0, 1.44, 0).tor(.085, .018, '#ffc42e', 0, .74, 0); const hm = h.mesh(MAT.gloss); blade.handle = hm; blade.add(blade.plate, hm); blade.rub = new THREE.Group(); blade.add(blade.rub); return blade;
   }
+  function setBlade() { const t = Math.min(SIM.S.up.blade, SIM.S.eq.blade); if (t === bladeTier) return; bladeTier = t; const at = blade && blade.position; if (blade) F.remove(blade); blade = bladeMesh(t); if (at) blade.position.copy(at); sqTier = -1; F.add(blade); }
 
   /* ---- input: x,y in -1..1 ---- */
   const plane = new THREE.Plane(), hit = V3();
@@ -201,56 +218,49 @@ asp = aspect; cam.aspect = aspect; cam.updateProjectionMatrix(); look(1); setPla
     if ((near(x, y, JP.clone().add(V3(0, .4, 0)), .5) && !(state === 'squeeze' && foc === 'frame' && y > -.55) || foc === 'jar') && SIM.S.tank.n >= 1) { if (api.onSell) api.onSell(); return 'jar'; }
     if (SIM.hasDrum() && !SIM.byHand() && (near(x, y, drumTop(), 1.25) || foc === 'drum')) { const c = scr(drumTop()); wheel = { a: Math.atan2(y - c.y, x * cam.aspect - c.x), t: 0, moved: 0 }; if (SIM.S.combs.n < 1 && api.onNeed) api.onNeed('combs'); return 'drum'; }
     const p = toFrame(x, y); if (!p || Math.abs(p.x) > W / 2 + .9 || Math.abs(p.y) > H / 2 + .8) return null;
-    if (state === 'squeeze') { press = p; last = p.clone(); strokes++; return 'frame'; } if ((!cur || cur.auto) && !take()) { if (api.onNeed) api.onNeed('frames'); return null; }
+    if (state === 'squeeze') { press = p; last = p.clone(); strokes++; return 'frame'; } if (!cur && !take()) { if (api.onNeed) api.onNeed('frames'); return null; }
     press = p; last = p.clone(); if (state === 'scrape') strokes++; return 'frame';
   }
-  function take() { // hands on: your frame, or the one the robot was working on
-    const p = SIM.takeFrame(); if (p < 0) return false;
-    if (cur && cur.auto && state === 'scrape' && left > cells.length * .4) { cur.auto = false; cur.p = p; strokes = 0; best = 0; return true; } newFrame(p, false); return true;
-  }
+  function take() { const p = SIM.takeFrame(); if (p < 0) return false; newFrame(p); return true; }
   function move(x, y, isDown) {
     if (isDown) idle = 0;
     if (wheel) { const c = scr(drumTop()), a = Math.atan2(y - c.y, x * cam.aspect - c.x); let d = a - wheel.a; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; wheel.a = a; wheel.moved += Math.abs(d); omega += clamp(d, -.9, .9) * 2.6; omega = clamp(omega, -34, 34); return; }
     const p = toFrame(x, y); if (!p) return; hover.copy(p);
-    if (press && state === 'scrape' && cur && !cur.auto) { let L = 0; const n = Math.ceil(last.distanceTo(p) / .12); for (let i = 1; i <= n; i++) { const m = last.clone().lerp(p, 1 / (n - i + 1)); L += scrape(last, m, SIM.M.blade * H, true); last = m; } speed = Math.max(speed, L * 9); }
+    if (press && state === 'scrape' && cur) { let L = 0; const n = Math.ceil(last.distanceTo(p) / .12); for (let i = 1; i <= n; i++) { const m = last.clone().lerp(p, 1 / (n - i + 1)); L += scrape(last, m, SIM.M.blade * H, true); last = m; } speed = Math.max(speed, L * 9); }
     else if (press && state === 'squeeze') { const L = wipe(last, p); last = p; speed = Math.max(speed, L * 7); }
     else if (press) last = p.clone();
   }
   function up() { press = null; wheel = null; dropCurl(); }
 
-  /* ---- robot path: serpentine strokes from top to bottom ---- */
-  function path(u, w) { const n = Math.ceil(H / (w * .86)), k = Math.min(n - 1, Math.floor(u * n)), f = clamp((u * n - k) * 1.12), y = H / 2 - w * .43 - k * (H - w * .86) / Math.max(1, n - 1), s = k % 2 ? -1 : 1; return V3(s * lerp(-W / 2 - .12, W / 2 + .12, ease(f)), y, 0); }
+  /* ---- serpentine strokes, top row to bottom. At the end of a row the blade moves down before it turns back ---- */
+  function path(u, w) { const n = Math.ceil(H / (w * .86)), k = Math.min(n - 1, Math.floor(u * n)), f = u * n - k, row = j => H / 2 - w * .43 - j * (H - w * .86) / Math.max(1, n - 1), s = k % 2 ? -1 : 1, X = W / 2 + .12; return V3(s * lerp(-X, X, ease(clamp(f / .86))), lerp(row(k), row(Math.min(n - 1, k + 1)), ease(clamp((f - .86) / .14))), 0); }
 
   function update(dt, t) {
     const S = SIM.S, M = SIM.M; idle += dt; st += dt; speed *= Math.exp(-dt * 9); if (comboT > 0 && (comboT -= dt) <= 0) { combo = 0; if (api.onCombo) api.onCombo(0); }
     setBlade(); setRubber(); bench(false, dt); if (held && !has(held)) held = null; { const nx = held || nextJob(); if (nx !== wantF) { wantF = nx; wantT = 0; } else if (nx !== foc && (wantT += dt) > (foc === 'all' ? .05 : .45) && !press && !wheel) foc = nx; } look(REDUCED ? 1 : 1 - Math.exp(-dt * 4.2));
-    const rate = SIM.robotRate('scrape'), busy = SIM.rackCount() > 0 || (api.autoT || 0) > 0; if (api.autoT > 0) api.autoT -= dt;
-    if (!cur && state === 'empty') { if (SIM.byHand() && S.combs.n >= 1 && !(S.rb.scrape && idle > 8)) newFrame(S.rack.p || 0, false, true); else if (!S.rb.scrape || idle < 3 && !S.rb.scrape) { const p = SIM.takeFrame(); if (p >= 0) newFrame(p, false); } else if (busy) newFrame(bestPlace(), true); }
+    if (!!S.rb.scrape !== lined) { lined = !!S.rb.scrape; placeBay(); roomKey = ''; setPlace(cur ? cur.p : S.cur); }
+    if (!cur && state === 'empty') { if (SIM.byHand() && S.combs.n >= 1) newFrame(S.rack.p || 0, true); else { const p = SIM.takeFrame(); if (p >= 0) newFrame(p); } }
+    bio = S.up.bionic > 0 && !!cur && (state === 'scrape' || state === 'squeeze') && !press && !wheel && !key && idle > 1.3; const drive = key || bio, pace = bio ? SIM.bionicPace() : M.blade * .9; if (bio) { strokes = 9; helped = true; } // no one-stroke badge for machines
     // frame comes and goes along the rail
     const off = narrow ? 5 : 7; let fx = FP.x, fy = FP.y, fs = 1, fz = FP.z, ry = 0;
     if (state === 'enter') { const k = clamp(st / .34); fx -= off * (1 - k) ** 3; ry = (1 - k) * .3; if (k >= 1) { state = cur.bare ? 'squeeze' : 'scrape'; st = 0; } }
-    if (state === 'scrape' && left <= cells.length * .09) { state = 'finish'; st = 0; }
-    if (state === 'finish') { const rest = cells.findIndex(c => !c.on); if (rest >= 0 && st > .035) { st = 0; const k = cells[rest]; uncap(k, rest, !cur.auto); mctx.fillStyle = '#000'; mctx.beginPath(); mctx.arc((k.x / W + .5) * MW, (.5 - k.y / H) * MH, A / W * MW * 1.5, 0, 7); mctx.fill(); mtex.needsUpdate = true; } if (rest < 0 && st > .16) { mctx.fillStyle = '#000'; mctx.fillRect(0, 0, MW, MH); mtex.needsUpdate = true; dropCurl(); press = null; state = 'shine'; st = 0; if (!cur.auto) { const bonus = SIM.handScraped(cur.p, best, cells.length, strokes, found); SND.done(); if (api.onDone) api.onDone(bonus, best, cur.p); } } }
-    if (state === 'shine') { const k = st / (cur.auto ? .15 : .4); light.intensity = 1.9 + Math.sin(clamp(k) * Math.PI) * 2.2; ry = Math.sin(clamp(k) * Math.PI) * .16; if (k >= 1) { light.intensity = 1.9; st = 0; if (cur.done) state = 'leave'; else if (SIM.byHand() && !cur.auto && S.combs.n >= 1) { cur.bare = true; pour(); skin(); wax.visible = honey.visible = false; sheet.visible = true; strokes = 0; dir.set(0, -1, 0); state = 'squeeze'; } else state = SIM.hasDrum() ? 'toDrum' : 'leave'; } }
-    if (state === 'squeeze') { const h = Math.min(dt, .05) / 2, end = vol < vol0 * .2; creep(h); creep(h); if (end) { for (let c = 0; c < fl.length; c++) { const f = fl[c] * (1 - Math.exp(-dt * 3.2)); fl[c] -= f; fall(c % NX, f); } } skin(); if (vol < vol0 * .055) { press = null; cur.done = true; SIM.press(); SND.done(); if (api.onPressed) api.onPressed(); state = 'shine'; st = 0; } }
+    if (state === 'scrape' && left <= (bio && press === null ? 0 : cells.length * .09)) { state = 'finish'; st = 0; }
+    if (state === 'finish') { const rest = cells.findIndex(c => !c.on); if (rest >= 0 && st > .035) { st = 0; const k = cells[rest]; uncap(k, rest, true); mctx.fillStyle = '#000'; mctx.beginPath(); mctx.arc((k.x / W + .5) * MW, (.5 - k.y / H) * MH, A / W * MW * 1.5, 0, 7); mctx.fill(); mtex.needsUpdate = true; } if (rest < 0 && st > .16) { mctx.fillStyle = '#000'; mctx.fillRect(0, 0, MW, MH); mtex.needsUpdate = true; dropCurl(); press = null; state = 'shine'; st = 0; { const bonus = SIM.handScraped(cur.p, best, cells.length, strokes, found); SND.done(); if (api.onDone && !helped) api.onDone(bonus, best, cur.p); } } }
+    if (state === 'shine') { const k = st / .4; light.intensity = 1.9 + Math.sin(clamp(k) * Math.PI) * 2.2; ry = Math.sin(clamp(k) * Math.PI) * .16; if (k >= 1) { light.intensity = 1.9; st = 0; if (cur.done) state = 'leave'; else if (SIM.byHand() && S.combs.n >= 1) { cur.bare = true; pour(); skin(); wax.visible = honey.visible = false; sheet.visible = true; strokes = 0; dir.set(0, -1, 0); state = 'squeeze'; } else state = SIM.hasDrum() ? 'toDrum' : 'leave'; } }
+    if (state === 'squeeze') { const h = Math.min(dt, .05) / 2, end = ending || (ending = wet() < .07); creep(h); creep(h); if (end) { for (let c = 0; c < fl.length; c++) { const f = fl[c] * (1 - Math.exp(-dt * 3.2)); fl[c] -= f; fall(c % NX, f); } } skin(); if (end && wet() < .002) { press = null; cur.done = true; fl.fill(FILM * .5); skin(); SIM.press(); SND.done(); if (api.onPressed) api.onPressed(); state = 'shine'; st = 0; } }
     bow *= Math.exp(-dt * 5); drip(dt, t);
     if (state === 'leave') { const k = clamp(st / .4); fx -= off * k * k; ry = -k * .3; if (k >= 1) { cur = null; state = 'empty'; st = 0; } }
     if (state === 'toDrum') { const k = ease(clamp(st / .42)); fx = lerp(FP.x, DP.x, k); fy = lerp(FP.y, 2.4, k) + Math.sin(k * Math.PI) * 1.0; fz = lerp(0, DP.z, k); fs = lerp(1, .2, k); if (k >= 1) { for (let i = 0; i < 6; i++) drops.add({ p: DP.clone().add(V3((Math.random() - .5), 2.4, (Math.random() - .5))), v: V3((Math.random() - .5) * 2, 2, (Math.random() - .5) * 2), s: 1, drip: 1, floor: 0, splat: 1, life: 1.5 }); cur = null; state = 'empty'; st = 0; SND.plop(); } }
-    F.position.set(fx, fy + (state === 'empty' ? 20 : 0), fz); F.scale.setScalar(fs); F.rotation.set(-.12 + Math.sin(t * .9) * .004, ry, press ? clamp(-speed * .004 * dir.x, -.012, .012) : 0);
+    F.position.set(fx, fy + (state === 'empty' ? 20 : 0), fz); F.scale.setScalar(fs); rods.scale.y = Math.max(.1, (railY() - F.position.y - H / 2 - .3) / fs); rods.visible = state !== 'toDrum'; F.rotation.set(-.12 + Math.sin(t * .9) * .004, ry, press ? clamp(-speed * .004 * dir.x, -.012, .012) : 0);
 
-    // who holds the blade: the robot never lets go of it between frames, so it swings in, scrapes and swings out in one piece
-    const work = !!(cur && cur.auto && state === 'scrape'), grip = S.rb.scrape > 0 && arms.length > 0 && (!cur || cur.auto), inHand = grip && !work;
-    if (inHand && blade.parent !== scene) { scene.attach(blade); blade.scale.setScalar(1); } else if (!inHand && blade.parent !== F) { if (work) F.attach(blade); else { F.add(blade); blade.position.set(1.4, .8, .6); } blade.scale.setScalar(1); }
-    const w = (cur && cur.auto ? Math.max(M.blade, .36) : M.blade) * H; let bp = null, touching = false;
-    if (key && cur && !cur.auto && state === 'scrape') { const a = path(keyU, w); keyU = Math.min(1, keyU + dt * M.blade * .9); const b = path(keyU, w); scrape(a, b, w, true); speed = .6; bp = b; touching = true; if (keyU >= 1) keyU = 0; }
-    else if (key && state === 'squeeze') { const w = sqW(), n = Math.ceil(W / (w * .9)), at = u => { const k = Math.min(n - 1, Math.floor(u * n)), f = clamp((u * n - k) * 1.15); return V3(n < 2 ? 0 : lerp(-W / 2 + w * .48, W / 2 - w * .48, k / (n - 1)), H / 2 + .1 - ease(f) * (H + .35), 0); }, a = at(keyU); keyU = Math.min(1, keyU + dt * .75 / n * 1.2); const b = at(keyU); if (b.y < a.y) wipe(a, b); speed = .5; bp = b; touching = true; if (keyU >= 1) keyU = 0; }
+    const w = M.blade * H; let bp = null, touching = false;
+    if (drive && cur && state === 'scrape') { const a = path(keyU, w); if (!bio || Math.hypot(blade.position.x - a.x, blade.position.y - a.y) < .3) keyU = Math.min(1, keyU + dt * pace); const b = path(keyU, w); scrape(a, b, w, true); speed = .6; bp = b; touching = true; if (keyU >= 1) keyU = 0; }
+    else if (drive && state === 'squeeze') { const w = sqW(), n = Math.ceil(W / (w * .9)), at = u => { const k = Math.min(n - 1, Math.floor(u * n)), f = clamp((u * n - k) * 1.15); return V3(n < 2 ? 0 : lerp(-W / 2 + w * .48, W / 2 - w * .48, k / (n - 1)), H / 2 + .1 - ease(f) * (H + .35), 0); }, a = at(keyU); keyU = Math.min(1, keyU + dt * .9 / n * (bio ? .6 + .15 * S.up.bionic : 1)); const b = at(keyU); if (b.y < a.y) wipe(a, b); speed = .5; bp = b; touching = true; if (keyU >= 1) keyU = 0; }
     else if (key && S.combs.n >= 1 && !SIM.byHand()) omega = damp(omega, 13, 4, dt);
-    if (work && auto.u === 0 && grip && Math.hypot(blade.position.x - path(0, w).x, blade.position.y - path(0, w).y) > .14) bp = path(0, w); // reach the comb first
-    else if (work) { const du = Math.min(rate, .5) * dt * 1.25, a = path(auto.u, w); auto.u += du; const b = path(auto.u, w); if (Math.sign(b.x - a.x) !== Math.sign(dir.x) && Math.abs(b.y - a.y) > .05) dropCurl(); if (Math.abs(b.y - a.y) < .05) scrape(a, b, w, false); speed = Math.max(speed, .25); bp = b; touching = true; if (auto.u >= 1) cells.forEach((k, i) => { if (!k.on) uncap(k, i, false); }); }
     if (!bp) { bp = press ? (last || hover) : hover; touching = !!press && (state === 'scrape' || state === 'squeeze'); }
     const bx = clamp(bp.x, -W / 2 - .7, W / 2 + .7), by = clamp(bp.y, -H / 2 - .6, H / 2 + .5), sqz = state === 'squeeze' || state === 'enter' && cur && cur.bare, bz = touching ? sqz ? .06 : .10 : .42; blade.plate.visible = !sqz; blade.rub.visible = sqz;
-    blade.visible = grip || sqz || state === 'scrape' || state === 'finish' || state === 'enter'; if (!inHand) blade.position.set(damp(blade.position.x, bx, touching ? 60 : 14, dt), damp(blade.position.y, by, touching ? 60 : 14, dt), damp(blade.position.z, bz, 18, dt));
-    const X = V3(dir.y, -dir.x, 0), Yv = dir.clone(), Z = V3(0, 0, 1), mb = new THREE.Matrix4().makeBasis(X, Yv, Z); q.setFromRotationMatrix(mb); const tilt = new THREE.Quaternion().setFromAxisAngle(V3(1, 0, 0), Math.PI - .85); q.multiply(tilt); blade.quaternion.slerp(q, 1 - Math.exp(-22 * dt)); blade.plate.scale.x = w; blade.handle.visible = !grip && !(cur && cur.auto) && !sqz;
+    blade.visible = sqz || state === 'scrape' || state === 'finish' || state === 'enter'; { const sw = bio ? 22 : 60; blade.position.set(damp(blade.position.x, bx, touching ? sw : 14, dt), damp(blade.position.y, by, touching ? sw : 14, dt), damp(blade.position.z, bz, 18, dt)); }
+    const X = V3(dir.y, -dir.x, 0), Yv = dir.clone(), Z = V3(0, 0, 1), mb = new THREE.Matrix4().makeBasis(X, Yv, Z); q.setFromRotationMatrix(mb); const tilt = new THREE.Quaternion().setFromAxisAngle(V3(1, 0, 0), Math.PI - .85); q.multiply(tilt); blade.quaternion.slerp(q, 1 - Math.exp(-22 * dt)); blade.plate.scale.x = w; blade.handle.visible = !sqz;
     if (curl.visible) { curl.geometry = curlGeos[Math.min(3, Math.floor(curlR / .085))]; curl.scale.set(curl.userData.w * .97, curlR, curlR); curl.position.set(blade.position.x + dir.x * curlR * .8, blade.position.y + dir.y * curlR * .8, .13 + curlR * .95); curl.quaternion.setFromRotationMatrix(mb).multiply(new THREE.Quaternion().setFromAxisAngle(V3(1, 0, 0), -curl.userData.spin)); }
     SND.scrape(touching ? sqz ? Math.min(.35, speed * .3) : speed : 0);
 
@@ -272,50 +282,98 @@ asp = aspect; cam.aspect = aspect; cam.updateProjectionMatrix(); look(1); setPla
     const part = S.tank.n + (state === 'squeeze' ? 1 - vol / vol0 : 0), jl = part > .02 ? 1 - Math.exp(-part / (hb ? 4 : 7)) : 0; jlvl = damp(jlvl, jl, 5, dt); jarHoney.scale.y = Math.max(.001, jlvl * .88); jarHoney.position.y = .04 + jlvl * .44; jarHoney.visible = jlvl > .01; if (sellPop > 0) sellPop -= dt * 2.4; const sp = 1 + Math.max(0, Math.sin(sellPop * Math.PI)) * .16; jar.scale.set(.78 * (2 - sp), .78 * sp, .78 * (2 - sp));
     jars.count = Math.min(24, Math.floor(S.tank.n / 4)); for (let i = 0; i < jars.count; i++) { const c = i % 6, r = Math.floor(i / 6); O.position.set(narrow ? .55 + (c % 4) * .46 : 3.55 + (c % 3) * .46, narrow ? 0 : 0, narrow ? 2.5 - Math.floor(i / 4) * .45 : 1.9 - (Math.floor(i / 3)) * .45); O.rotation.set(0, i, 0); O.scale.setScalar(1); O.updateMatrix(); jars.setMatrixAt(i, O.matrix); } jars.instanceMatrix.needsUpdate = true;
     stack();
-    const rn = Math.min(14, SIM.rackCount()); rackM.count = rn; for (let i = 0; i < rn; i++) { O.position.set(narrow ? -2.1 + i * .3 : -4.6 + i * .3, narrow ? 5.75 : 4.55, -1.6); O.rotation.set(0, 1.25, 0); O.scale.setScalar(.8); O.updateMatrix(); rackM.setMatrixAt(i, O.matrix); } rackM.instanceMatrix.needsUpdate = true;
+    const rn = Math.min(14, SIM.rackCount()); rackM.count = rn; for (let i = 0; i < rn; i++) { O.position.set(narrow ? -2.1 + i * .3 : -4.6 + i * .3, narrow ? 5.75 : 4.55, narrow && lined ? -2.6 : -1.6); O.rotation.set(0, 1.25, 0); O.scale.setScalar(.8); O.updateMatrix(); rackM.setMatrixAt(i, O.matrix); } rackM.instanceMatrix.needsUpdate = true;
 
-    // robot arms ride the gantry
-    const L = S.rb.scrape, na = L ? L >= 5 ? 2 : 1 : 0; while (arms.length < na) { const a = hangArm(); a.cart = trolley(); arms.push(a); } if (L) frameUp(BY()); if (gantry) gantry.visible = !!L; arms.forEach((a, i) => a.g.visible = a.cart.visible = i < na);
-    if (na) moveArms(na, work, dt, t); if (inHand) blade.position.copy(arms[0].pos).addScaledVector(dir, .35).add(V3(0, 0, -.24));
+    if (lined) runLine(dt, t); prosthetic(dt, t);
     if (S.rb.sell) { droneT += dt * clamp(SIM.robotRate('sell') * .6, .16, .55) * (S.tank.n >= 1 || droneT < .98 ? 1 : 0); if (droneT >= 1 && S.tank.n >= 1) droneT = 0; drone.visible = droneT < 1; const k = ease(clamp(droneT)); drone.position.set(lerp(JP.x + (narrow ? 1.2 : 1.1), narrow ? 3.6 : 6.4, k), 1.1 + Math.sin(k * 2.2) * 2.6, lerp(1.7, -.6, k)); drone.rotation.z = -.22 * Math.sin(k * Math.PI); drone.rot.forEach((r, i) => r.rotation.y += dt * 40 * (i % 2 ? 1 : -1)); } else drone.visible = false;
     crumbs.tick(dt); drops.tick(dt); coins.tick(dt);
   }
-  /* the trolleys share one beam, so they keep their order and a gap. The first arm cuts, the second cleans up behind it,
-     and folds itself away whenever the first needs the room */
-  const GAP = 1.3, CLEAR = .62, BY = () => narrow ? 5.5 : 4.85, segA = V3(), segB = V3();
+  /* ---- the robots' line, behind yours: its own frame, wax, blade and arms, in its own coordinates ---- */
+  const BP = V3(), BY = () => LY + 2.25, REST = V3(-W / 2 - .1, H / 2 - .4, .75); let LY = 4;
+  function placeBay() { // up behind the drum on a wide screen, above your frame on a phone
+    if (!bay) buildBay(); bay.visible = lined; const k = narrow ? .62 : .7; BP.set(narrow ? 0 : 2.45, 0, -2.1); LY = (narrow ? 7.15 : 3.95) / k; bay.position.copy(BP); bay.scale.setScalar(k); line.home.position.set(0, LY, 0); line.home.rotation.x = -.12; line.home.updateMatrix(); if (lined) frameUp(BY());
+  }
+  function buildBay() {
+    bay = new THREE.Group(); scene.add(bay); const w = MW / 2, h = MH / 2, G = new THREE.Group(), m = document.createElement('canvas'); m.width = w; m.height = h; const t = new THREE.CanvasTexture(m); t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; const wm = wax.material.clone(); Object.assign(wm, { displacementMap: t, bumpMap: t, alphaMap: t });
+    const fr = new THREE.Mesh(frameGeo, MAT.std), cm = new THREE.InstancedMesh(comb.geometry, combMat, cells.length), hn = new THREE.InstancedMesh(dropGeo, MAT.honey, cells.length), wx = new THREE.Mesh(new THREE.PlaneGeometry(W, H, 100, 58), wm), cu = new THREE.Mesh(curlGeos[0], curl.material); cm.instanceMatrix.copy(comb.instanceMatrix); for (const o of [fr, cm, hn, wx]) { o.receiveShadow = true; o.frustumCulled = false; } fr.castShadow = true; G.add(fr, cm, hn, wx); bay.add(G);
+    line = { G, home: new THREE.Object3D(), c: m.getContext('2d'), w, h, t, wm, hn, wx, cu, state: 'empty', st: 0, u: 0, n: 0, on: [], pop: [], left: 0, p: V3().copy(REST), was: V3(), dir: 1, cd: 0, spin: 0, blade: null, tier: -1 }; cu.visible = false; line.home.matrixAutoUpdate = true; bay.add(line.home); line.home.add(cu);
+  }
+  function lineScrape(a, b, w) { // paint where the blade really went, so wax and steel always agree
+    const L = line, X = v => (v / W + .5) * L.w, Y = v => (.5 - v / H) * L.h, d = Math.hypot(b.x - a.x, b.y - a.y); if (d < .001) return; const j = () => (Math.random() - .5) * .03, x0 = Math.min(a.x, b.x) - .02, x1 = Math.max(a.x, b.x) + .02, y0 = Math.min(a.y, b.y) - w / 2, y1 = Math.max(a.y, b.y) + w / 2; L.c.fillStyle = '#000'; L.c.beginPath(); L.c.moveTo(X(x0), Y(y0 + j())); L.c.lineTo(X(x1), Y(y0 + j())); L.c.lineTo(X(x1), Y(y1 + j())); L.c.lineTo(X(x0), Y(y1 + j())); L.c.fill(); L.t.needsUpdate = true;
+    let n = 0; cells.forEach((k, i) => { if (!L.on[i] && k.x > x0 - A * .3 && k.x < x1 + A * .3 && k.y > y0 - A * .2 && k.y < y1 + A * .2) { L.on[i] = 1; L.pop[i] = .001; L.left--; n++; if (Math.random() < .4) crumbs.add({ p: line.G.localToWorld(V3(k.x, k.y, .16)), v: V3(L.dir + (Math.random() - .5), .8 + Math.random(), .5 + Math.random()), s: .4 + Math.random() * .6, floor: .03, life: 2.4 }); } });
+    if (n) L.cd += d * .5 + n * .02; const r = Math.min(.34, .055 + Math.sqrt(L.cd) * .105); if (L.cd > .02) { L.cu.visible = true; L.r = r; L.spin += d / r; if (r >= .335) shed(); }
+  }
+  function shed() { // a finished roll of wax falls behind the bench
+    const L = line, k = bay.scale.x; if (L.cu.visible && L.r > .1) { const m = new THREE.Mesh(L.cu.geometry, L.cu.material); m.castShadow = true; L.cu.getWorldPosition(m.position); L.cu.getWorldQuaternion(m.quaternion); m.scale.copy(L.cu.scale).multiplyScalar(k); scene.add(m); loose.push({ m, v: V3(L.dir * .8, 1, .7), w: V3(3 + Math.random() * 3, Math.random() - .5, Math.random() - .5), r: L.r * k, t: 0 }); if (loose.length > 18) loose[0].t = 99; } L.cu.visible = false; L.cd = 0; L.r = 0;
+  }
+  function runLine(dt, t) {
+    const S = SIM.S, L = line, G = L.G, tier = S.up.blade, w = Math.max(SIM.M.blade, .3) * H, rate = Math.min(.55, SIM.robotRate('scrape') * 1.25), go = s => { L.state = s; L.st = 0; }; L.st += dt; if (api.autoT > 0) api.autoT -= dt;
+    if (tier !== L.tier) { L.tier = tier; if (L.blade) L.home.remove(L.blade); L.blade = bladeMesh(tier); L.home.add(L.blade); L.blade.quaternion.copy(aim(L.dir)); }
+    if (L.state === 'empty' && (S.rack.n >= 1 || api.autoT > 0)) { const p = S.rack.p || 0; L.wm.map = waxLook(p); L.wm.needsUpdate = true; capMask(L.c, L.w, L.h); L.t.needsUpdate = true; L.on = []; L.left = cells.length; L.u = 0; cells.forEach((k, i) => { L.pop[i] = 0; O.position.set(k.x, k.y, .02); O.rotation.set(0, 0, 0); O.scale.setScalar(.8); O.updateMatrix(); L.hn.setMatrixAt(i, O.matrix); }); L.hn.instanceMatrix.needsUpdate = true; go('enter'); }
+    G.position.set(0, LY, 0); G.rotation.set(-.12, 0, 0); G.scale.setScalar(1); G.visible = L.state !== 'empty';
+    if (L.state === 'enter') { const k = clamp(L.st / .5); G.position.x = (narrow ? 5.5 : 6) * (1 - k) ** 3; G.rotation.y = -(1 - k) * .3; if (k >= 1) go('scrape'); }
+    const cut = L.state === 'scrape', start = path(0, w), aimAt = cut ? path(L.u, w) : L.state === 'done' ? L.p.clone().setZ(.45) : V3(start.x, start.y, .5); aimAt.z = cut ? .1 : aimAt.z; L.was.copy(L.p); const sw = cut ? L.u > 0 ? 26 : 9 : 5; for (const a of 'xyz') L.p[a] = damp(L.p[a], aimAt[a], sw, dt);
+    if (cut) { // reach the comb, cut every row to its end, and only then let go
+      const off = L.p.distanceTo(aimAt); if (L.u > 0 || off < .08) { const n = path(Math.min(1, L.u + rate * dt), w), d = Math.sign(n.x - aimAt.x); if (Math.abs(n.x - aimAt.x) > 1e-4 && d !== L.dir) { shed(); L.dir = d; } L.u = Math.min(1, L.u + rate * dt); lineScrape(L.was, L.p, w); }
+      if (L.u >= 1 && off < .02) { if (L.left > 0) lineScrape(V3(-W / 2, 0, 0), V3(W / 2, 0, 0), H * 1.1); shed(); L.n++; L.dir = 1; go('done'); }
+    }
+    if (L.state === 'done' && L.st > .45) go('go');
+    if (L.state === 'go') { const k = ease(clamp(L.st / .6)), s = bay.scale.x; if (SIM.hasDrum()) { G.position.set(lerp(0, (DP.x - BP.x) / s, k), lerp(LY, 2.6 / s, k) + Math.sin(k * Math.PI) * .8, lerp(0, (DP.z - BP.z) / s, k)); G.scale.setScalar(lerp(1, .2 / s, k)); } else G.position.x = 6 * k * k; if (k >= 1) { if (SIM.hasDrum()) SND.plop(); G.visible = false; go('empty'); } }
+    let dirty = false; cells.forEach((k, i) => { if (L.pop[i] > 0 && L.pop[i] < 1) { const v = L.pop[i] = Math.min(1, L.pop[i] + dt * 3.4), e = 1 + Math.sin(v * Math.PI) * .42 * (1 - v * .4), z = lerp(.8, 1, v) * (1 + (e - 1) * .3); O.position.set(k.x, k.y, lerp(.02, .055, v)); O.rotation.set(0, 0, 0); O.scale.set(z, z, e); O.updateMatrix(); L.hn.setMatrixAt(i, O.matrix); dirty = true; } }); if (dirty) L.hn.instanceMatrix.needsUpdate = true;
+    L.blade.position.copy(L.p); L.blade.plate.scale.x = w; L.blade.quaternion.slerp(aim(L.dir), 1 - Math.exp(-9 * dt));
+    if (L.cu.visible) { L.cu.geometry = curlGeos[Math.min(3, Math.floor(L.r / .085))]; L.cu.scale.set(w * .97, L.r, L.r); L.cu.position.set(L.p.x + L.dir * L.r * .8, L.p.y, .13 + L.r * .95); L.cu.quaternion.setFromAxisAngle(V3(0, 0, 1), -L.dir * Math.PI / 2).multiply(q.setFromAxisAngle(V3(1, 0, 0), -L.spin)); }
+    const lv = S.rb.scrape, na = lv >= 5 ? 2 : 1; while (arms.length < na) { const a = hangArm(); a.cart = trolley(); arms.push(a); } arms.forEach((a, i) => a.g.visible = a.cart.visible = i < na); moveArms(na, cut && L.u > 0, dt, t);
+  }
+  const aim = d => new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(V3(0, -d, 0), V3(d, 0, 0), V3(0, 0, 1))).multiply(new THREE.Quaternion().setFromAxisAngle(V3(1, 0, 0), Math.PI - .85));
+  /* the trolleys share one beam, so they keep their order and a gap. The first arm holds the blade the whole time, the second
+     cleans up behind it and folds itself away whenever the first needs the room */
+  const GAP = 1.3, CLEAR = .62, segA = V3(), segB = V3();
   function apart(A, B) { // closest approach of two arms, joint to joint
     let d = 9; for (let i = 1; i < A.length - 1; i++) for (let j = 1; j < B.length - 1; j++) for (let m = 0; m <= 6; m++) { segA.lerpVectors(A[i], A[i + 1], m / 6); for (let n = 0; n <= 6; n++) d = Math.min(d, segA.distanceTo(segB.lerpVectors(B[j], B[j + 1], n / 6))); } return d;
   }
   function moveArms(na, work, dt, t) {
-    const by = BY(), end = narrow ? 1.85 : 2.05, a = arms[0], wx = clamp(blade.position.x, -W / 2 - .3, W / 2 + .3), run = na > 1 ? end - GAP : end;
-    a.x = damp(a.x === undefined ? FP.x - .9 : a.x, FP.x + (work ? clamp(wx, -end, run) : -.9), work ? 12 : 5, dt); a.pos.lerp(work ? F.localToWorld(blade.position.clone().addScaledVector(dir, -.35).add(V3(0, 0, .24))) : V3(a.x, FP.y + .8 + Math.sin(t * 1.4) * .05, .8), 1 - Math.exp(-(work ? auto.u > 0 ? 60 : 16 : 6) * dt)); a.pose(V3(a.x, by, 1.75), a.pos); a.cart.position.set(a.x, by, 1.75);
-    if (na < 2) return; const c = arms[1], want = FP.x + (work ? clamp(wx + 1.9, .2, end) : .9); c.x = Math.min(FP.x + end, Math.max(a.x + GAP, damp(c.x === undefined ? FP.x + end : c.x, want, 5, dt)));
-    const busyAt = work ? V3(Math.max(c.x, FP.x + wx + GAP), F.position.y + blade.position.y + .25 + Math.sin(t * 6) * .08, .6) : V3(c.x, FP.y + .8 + Math.sin(t * 1.4 + 1) * .05, .8), away = V3(c.x + 1.3, by - 1.3, 1.3), room = busyAt.x > FP.x + W / 2 + .1 ? 1 : 0, base = V3(c.x, by, 1.75), p = V3(); let k = room; for (; k < 1; k += .2) { c.pose(base, p.lerpVectors(busyAt, away, k)); if (apart(a.J, c.J) > CLEAR + .12) break; }
+    const L = line, by = BY(), end = 2.05, a = arms[0], wx = clamp(L.p.x, -W / 2 - .3, W / 2 + .3), run = na > 1 ? end - GAP : end, G = L.home.matrix;
+    a.x = damp(a.x === undefined ? -.9 : a.x, clamp(wx, -end, run), 12, dt); a.pos.copy(V3(0, .5, 0).applyQuaternion(L.blade.quaternion).add(L.p).applyMatrix4(G)); a.pose(V3(a.x, by, 1.75), a.pos); a.cart.position.set(a.x, by, 1.75);
+    if (na < 2) return; const c = arms[1], want = work ? clamp(wx + 1.9, .2, end) : 1; c.x = Math.min(end, Math.max(a.x + GAP, damp(c.x === undefined ? end : c.x, want, 5, dt)));
+    const busyAt = work ? V3(Math.max(c.x, wx + GAP), LY + L.p.y + .25 + Math.sin(t * 6) * .08, .6) : V3(c.x, LY + .8 + Math.sin(t * 1.4 + 1) * .05, .8), away = V3(c.x + 1.3, by - 1.3, 1.3), room = busyAt.x > W / 2 + .1 ? 1 : 0, base = V3(c.x, by, 1.75), p = V3(); let k = room; for (; k < 1; k += .2) { c.pose(base, p.lerpVectors(busyAt, away, k)); if (apart(a.J, c.J) > CLEAR + .12) break; }
     c.fold = damp(c.fold === undefined ? 1 : c.fold, Math.min(1, k), k > (c.fold || 0) ? 26 : 3, dt); c.pos.lerp(p.lerpVectors(busyAt, away, c.fold), 1 - Math.exp(-22 * dt)); c.pose(base, c.pos); for (let n = 0; n < 6 && apart(a.J, c.J) < CLEAR; n++) { c.pos.lerp(away, .35); c.pose(base, c.pos); } c.cart.position.copy(base);
+  }
+  /* ---- your own bionic arm: it reaches in from beside you and takes the handle when you let go ---- */
+  let pro = null; const UP = V3(0, 1, 0), BONE = 3.3;
+  function buildPro() {
+    pro = new THREE.Group(); const shell = '#a9a3b8', core = '#33283f', hot = '#ffc42e', limb = (r0, r1) => { const b = new Build(); b.cyl(r1 * .55, r0 * .6, BONE, 18, core, 0, BONE / 2, 0); for (const [y, h, a, c] of [[.28, .3, r0, shell], [.62, .56, r0 * 1.04, shell], [1.32, .72, lerp(r0, r1, .45), shell], [2.12, .74, lerp(r0, r1, .8), shell], [2.62, .12, r1, '#d9286b']]) b.cyl(a * .93, a, h, 24, c, 0, y, 0); for (let i = 0; i < 3; i++) { const a = i / 3 * TAU; b.cyl(.028, .028, BONE * .8, 8, '#c9ced8', Math.cos(a) * r1 * .9, BONE * .48, Math.sin(a) * r1 * .9); } return b.mesh(MAT.gloss); };
+    pro.a = limb(.25, .19); pro.b = limb(.185, .125); const e = new Build().sph(.205, core).cyl(.14, .14, .46, 22, hot, 0, 0, 0, 0, 0, Math.PI / 2).cyl(.08, .08, .5, 6, core, 0, 0, 0, 0, 0, Math.PI / 2); pro.e = e.mesh(MAT.gloss);
+    const h = new Build(); h.sph(.13, core, 0, 0, -.3).rbox(.3, .4, .17, .06, shell, 0, 0, -.18).rbox(.2, .2, .04, .02, hot, 0, 0, -.275); for (let i = 0; i < 4; i++) { const y = -.15 + i * .1; for (const [a, l] of [[.15, .1], [1.2, .11], [2.3, .11], [3.3, .1]]) h.rbox(l, .078, .055, .02, a > 2 ? shell : core, Math.cos(a - .5) * .135, y, Math.sin(a - .5) * .135, 0, -(a - .5) + Math.PI / 2, 0); } h.rbox(.07, .24, .07, .025, shell, -.15, .02, -.05, 0, 0, .3); pro.h = h.mesh(MAT.gloss);
+    pro.add(pro.a, pro.b, pro.e, pro.h); pro.k = 0; for (const o of [pro.a, pro.b, pro.e, pro.h]) o.castShadow = true; scene.add(pro);
+  }
+  function prosthetic(dt, t) {
+    const own = SIM.S.up.bionic > 0; if (!own) { if (pro) pro.visible = false; return; } if (!pro) buildPro(); pro.k = damp(pro.k, bio ? 1 : 0, bio ? 7 : 5, dt); pro.visible = pro.k > .01; if (!pro.visible) return;
+    F.updateMatrixWorld(); const wq = blade.getWorldQuaternion(new THREE.Quaternion()), grip = blade.localToWorld(V3(0, 1.08, 0)), park = V3(FP.x + (narrow ? 2.6 : 3.4), .2, 5.4); pro.h.position.lerpVectors(park, grip, ease(clamp(pro.k * 1.02))); pro.h.quaternion.copy(wq);
+    const wrist = V3(0, 0, -.3).applyQuaternion(wq).add(pro.h.position), sh = V3(FP.x + (narrow ? 1.7 : 2.5) + blade.position.x * .4, (narrow ? -.9 : -1.1) + blade.position.y * .35, narrow ? 5.6 : 4.8), d = wrist.clone().sub(sh), L = Math.min(d.length(), BONE * 1.99); d.normalize(); const pole = V3(1, -.5, .2); pole.addScaledVector(d, -pole.dot(d)).normalize(); const el = sh.clone().addScaledVector(d, L / 2).addScaledVector(pole, Math.sqrt(Math.max(0, BONE * BONE - L * L / 4)));
+    pro.a.position.copy(sh); pro.a.quaternion.setFromUnitVectors(UP, el.clone().sub(sh).normalize()); pro.b.position.copy(el); pro.b.quaternion.setFromUnitVectors(UP, wrist.clone().sub(el).normalize()); pro.b.scale.y = wrist.distanceTo(el) / BONE; pro.e.position.copy(el); pro.e.quaternion.copy(pro.b.quaternion);
   }
   const caskAt = i => { const x0 = narrow ? .42 : FP.x - .78, row = i < 4 ? 0 : i < 7 ? 1 : 2, c = row === 0 ? i : row === 1 ? i - 4 : 0; return V3(x0 + (c + row * .5) * .53 + (row === 2 ? .27 : 0), .27 + row * .46, narrow ? -.3 : -1.25); };
   function stack() { const S = SIM.S, l = S.hx.cellar, full = l ? Math.ceil(S.cel.n / SIM.cellCap() * l - .02) : 0, k = [l, full, narrow, FP.x].join(); if (k === caskKey) return; caskKey = k; casks.count = l; glow.count = Math.min(l, full); O.rotation.set(0, 0, 0); O.scale.setScalar(1); for (let i = 0; i < l; i++) { O.position.copy(caskAt(i)); O.updateMatrix(); casks.setMatrixAt(i, O.matrix); O.position.z += .3; O.position.y += .03; O.updateMatrix(); glow.setMatrixAt(i, O.matrix); } casks.instanceMatrix.needsUpdate = glow.instanceMatrix.needsUpdate = true; }
   /* what carries the arm: two steel columns behind the frame, bolted down, with braced arms reaching over it to a running beam */
   let gantry = null, gKey = '';
   function frameUp(by) {
-    const k = narrow + '|' + FP.x; if (k === gKey) return; gKey = k; if (gantry) { scene.remove(gantry); gantry.geometry.dispose(); }
-    const b = new Build(), S1 = '#46505f', S2 = '#343b47', Y = '#ffc42e', hx = narrow ? 2.3 : 2.5, zb = -.75, zf = 1.75, top = by + .31;
-    for (const k of [-1, 1]) { const x = FP.x + k * hx; b.rbox(.62, .09, .62, .02, S2, x, .045, zb); for (const i of [-1, 1]) for (const j of [-1, 1]) b.cyl(.04, .04, .06, 6, '#c9ced8', x + i * .23, .11, zb + j * .23);
+    const k = narrow + '|' + by; if (k === gKey) return; gKey = k; if (gantry) { bay.remove(gantry); gantry.geometry.dispose(); }
+    const b = new Build(), S1 = '#46505f', S2 = '#343b47', Y = '#ffc42e', hx = 2.5, zb = -.75, zf = 1.75, top = by + .31;
+    for (const k of [-1, 1]) { const x = k * hx; b.rbox(.62, .09, .62, .02, S2, x, .045, zb); for (const i of [-1, 1]) for (const j of [-1, 1]) b.cyl(.04, .04, .06, 6, '#c9ced8', x + i * .23, .11, zb + j * .23);
       b.rbox(.3, top + .2, .07, .02, S1, x, (top + .2) / 2, zb - .14).rbox(.3, top + .2, .07, .02, S1, x, (top + .2) / 2, zb + .14).rbox(.09, top + .2, .26, .01, S2, x, (top + .2) / 2, zb); for (let i = 0; i < 4; i++) b.rbox(.31, .1, .36, .01, i % 2 ? '#2a1533' : Y, x, .5 + i * .1, zb);
       const L = zf - zb + .5; b.rbox(.26, .3, L, .03, Y, x, top + .33, zb + L / 2 - .2); const dz = 1.05, dy = 1.05, D = Math.hypot(dz, dy); b.rbox(.14, D, .14, .02, S1, x, top + .18 - dy / 2, zb + .1 + dz / 2, Math.atan2(dz, dy)); b.rbox(.34, .34, .06, .01, S2, x, top + .33, zb + L - .2); for (const i of [-1, 1]) b.cyl(.035, .035, .3, 8, '#c9ced8', x + i * .08, top + .33, zf - .02); }
-    const w = hx * 2 + .7; b.rbox(w, .06, .4, .02, S1, FP.x, top + .15, zf).rbox(w, .2, .09, .01, S2, FP.x, top + .03, zf).rbox(w, .06, .4, .02, S1, FP.x, top - .09, zf); for (const k of [-1, 1]) b.rbox(.08, .34, .46, .02, '#d9286b', FP.x + k * w / 2, top + .03, zf); b.rbox(hx * 2, .18, .16, .02, S1, FP.x, top + .02, zb); // the beam, its end stops and the tie at the back
-    gantry = b.mesh(MAT.gloss); gantry.castShadow = gantry.receiveShadow = true; scene.add(gantry);
+    const w = hx * 2 + .7; b.rbox(w, .06, .4, .02, S1, 0, top + .15, zf).rbox(w, .2, .09, .01, S2, 0, top + .03, zf).rbox(w, .06, .4, .02, S1, 0, top - .09, zf); for (const k of [-1, 1]) b.rbox(.08, .34, .46, .02, '#d9286b', k * w / 2, top + .03, zf); b.rbox(hx * 2, .18, .16, .02, S1, 0, top + .02, zb); // the beam, its end stops and the tie at the back
+    gantry = b.mesh(MAT.gloss); gantry.castShadow = gantry.receiveShadow = true; bay.add(gantry);
   }
-  function trolley() { const b = new Build(), D = '#2b313b'; b.rbox(.86, .1, .74, .03, '#ffc42e', 0, .07, 0); for (const k of [-1, 1]) { b.rbox(.8, .3, .06, .02, D, 0, .24, k * .27); for (const i of [-1, 1]) b.cyl(.085, .085, .1, 16, '#c9ced8', i * .26, .33, k * .2, Math.PI / 2); } for (const i of [-1, 1]) for (const k of [-1, 1]) b.cyl(.04, .04, .05, 6, '#e8ebf0', i * .33, .0, k * .28); const m = b.mesh(MAT.gloss); m.castShadow = true; scene.add(m); return m; }
+  function trolley() { const b = new Build(), D = '#2b313b'; b.rbox(.86, .1, .74, .03, '#ffc42e', 0, .07, 0); for (const k of [-1, 1]) { b.rbox(.8, .3, .06, .02, D, 0, .24, k * .27); for (const i of [-1, 1]) b.cyl(.085, .085, .1, 16, '#c9ced8', i * .26, .33, k * .2, Math.PI / 2); } for (const i of [-1, 1]) for (const k of [-1, 1]) b.cyl(.04, .04, .05, 6, '#e8ebf0', i * .33, .0, k * .28); const m = b.mesh(MAT.gloss); m.castShadow = true; bay.add(m); return m; }
   /* the same industrial arm as outside, hung upside down from a trolley on that beam */
   function hangArm() {
-    const q = 1.42, th = 1.02, P = MODELS.armParts('#ff7a1a', q), g = new THREE.Group(), o = { g, pos: V3(0, 3, 1) }; g.rotation.x = Math.PI; g.scale.setScalar(th); scene.add(g); const m = k => { const x = new THREE.Mesh(P[k].done ? P[k].done() : P[k], MAT.gloss); x.castShadow = true; return x; }, base = m('base'), tur = new THREE.Group(), lo = m('lower'), fo = m('fore'), wr = m('wrist'), tl = MODELS.TOOLS.vac(); tur.add(m('turret'), lo, fo); wr.add(new THREE.Mesh(tl.done ? tl.done() : tl, MAT.gloss)); g.add(base, tur, wr);
+    const q = 1.42, th = 1.02, P = MODELS.armParts('#ff7a1a', q), g = new THREE.Group(), o = { g, pos: V3(0, 3, 1) }; g.rotation.x = Math.PI; g.scale.setScalar(th); bay.add(g); const m = k => { const x = new THREE.Mesh(P[k].done ? P[k].done() : P[k], MAT.gloss); x.castShadow = true; return x; }, base = m('base'), tur = new THREE.Group(), lo = m('lower'), fo = m('fore'), wr = m('wrist'), tl = MODELS.TOOLS.vac(); tur.add(m('turret'), lo, fo); wr.add(new THREE.Mesh(tl.done ? tl.done() : tl, MAT.gloss)); g.add(base, tur, wr);
     o.pose = (b, tgt) => { g.position.copy(b); const v = V3((tgt.x - b.x) / th, -(tgt.y - b.y) / th, -(tgt.z + .45 * th - b.z) / th), yaw = Math.atan2(v.x, v.z), r = Math.hypot(v.x, v.z), s = MODELS.solve(Math.max(.05, r - .06), v.y - .74, q, q); tur.rotation.y = yaw; lo.position.set(0, .74, .06); lo.rotation.x = s.lower; fo.position.set(0, .74 + s.ey, .06 + s.ex); fo.rotation.x = s.fore; const R = .06 + s.tx; wr.position.set(Math.sin(yaw) * R, .74 + s.ty, Math.cos(yaw) * R); wr.rotation.x = -Math.PI / 2; const at = (R, y) => V3(b.x + Math.sin(yaw) * R * th, b.y - y * th, b.z - Math.cos(yaw) * R * th); o.J = [b.clone(), at(.06, .74), at(.06 + s.ex, .74 + s.ey), at(R, .74 + s.ty), tgt.clone()]; };
     return o;
   }
-  const bestPlace = () => SIM.S.rack.p || 0;
   SIM.on('auto', () => { api.autoT = 3; }); SIM.on('spun', () => { flow = 1; }); SIM.on('sell', e => { sellPop = 1; if (!scene.visible) return; const n = e.hand ? 16 : 2; for (let i = 0; i < n; i++) coins.add({ p: JP.clone().add(V3((Math.random() - .5) * .5, .9, 0)), v: V3((Math.random() - .5) * 3, 3 + Math.random() * 3.5, Math.random() * 1.6), s: 1, w: 12, floor: .05, life: 1.6 }); });
-  Object.assign(api, { init, layout, update, down, move, up, setPlace, setKey(v) { key = v; if (!v) dropCurl(); if (v) { idle = 0; if ((!cur || cur.auto) && S0()) take(); } }, jarPos: () => JP.clone().add(V3(0, 1.2, 0)), framePos: () => FP.clone(), drumPos: drumTop, reset() { held = null; cur = null; state = 'empty'; dropCurl(); } });
+  Object.assign(api, { init, layout, update, down, move, up, setPlace, setKey(v) { key = v; if (!v) dropCurl(); if (v) { idle = 0; if (!cur && S0()) take(); } }, jarPos: () => JP.clone().add(V3(0, 1.2, 0)), framePos: () => FP.clone(), drumPos: drumTop, reset() { held = null; cur = null; state = 'empty'; dropCurl(); if (line) { line.state = 'empty'; line.cu.visible = false; } } });
   const S0 = () => SIM.rackCount() > 0;
   return api;
 })();

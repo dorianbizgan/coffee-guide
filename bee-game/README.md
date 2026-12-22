@@ -15,6 +15,8 @@ No build step. Serve this folder and open it:
 - **By hand:** pull a frame, scrape off the wax, squeegee the honey down into the jar, sell it at a good price. The tool shed sells bigger scrapers and squeegees, and later a spinner.
 - **Bases:** zoomed out, each group of buildings has a pin. Pink means it needs you, and the icon says what for. Bases round the back ride the planet's edge. Tap a pin to fly there.
 - **The honey exchange:** bet on the price, then nudge it with rumours, leaks and lost keys. Get greedy and the honey police raid you.
+- **The cellar:** keep finished jars in barrels and sell them when the price suits you. Selling a lot at once pushes the price down.
+- **Your frame and theirs:** the frame in front is always yours. Honey House robots work their own line behind it. A bionic arm from the tool shed takes over your blade when you let go.
 - **Automation:** hive → arm → Wax Evader → Spin Doctor → Sales Dock. Arms only reach nearby tiles; Beelines, long arms and drones cover distance. Every building has its own upgrade tree with a choice of final form.
 - **Space on the ground:** hives take one hexagon; labs, billboards, drone nests and elevators take two to seven. R turns them.
 - **Land:** each planet is a generated hex globe. Biomes trade off hive speed, honey price, machine speed and arm reach. Own every plot to unlock the next rocket.
