@@ -66,8 +66,8 @@ const SIM = (() => {
   /* ---- one building's numbers: biome, its own tree, nearby helpers. Cached until something changes ---- */
   const NODE = {}; for (const k in DATA.trees) { NODE[k] = {}; DATA.trees[k].node.forEach(n => NODE[k][n.id] = n); (DATA.trees[k].cap || []).forEach(n => NODE[k][n.id] = { ...n, cap: 1, max: 1 }); }
   function stat(p, b) {
-    if (b._s) return b._s; const k = K[b.k], B = b.t === undefined ? {} : bio(p, b.t), u = b.up || {}, s = { speed: B.speed || 1, range: k.range ? k.range + (B.range || 0) : 0, carry: k.carry || 0, value: k.mul || 1, cap: b.k === 'hive' ? 2 : k.tray || 8, pot: 1, yield: 1 };
-    for (const id in u) { const n = NODE[b.k][id]; if (!n || !u[id]) continue; if (n.cap) { for (const q of ['speed', 'carry', 'value', 'pot', 'yield']) if (n[q]) s[q] *= n[q]; if (n.tray) s.cap *= n.tray; if (n.range) s.range += n.range; if (n.world) s.world = 1; } else if (id === 'range' || id === 'cap' || id === 'carry') s[id] += n.x * u[id]; else s[id] *= 1 + n.x * u[id]; }
+    if (b._s) return b._s; const k = K[b.k], B = b.t === undefined ? {} : bio(p, b.t), u = b.up || {}, s = { speed: B.speed || 1, range: k.range ? k.range + (B.range || 0) : 0, carry: k.carry || 0, value: k.mul || 1, cap: b.k === 'hive' ? 2 : k.tray || 8, pot: 1, yield: 1, bat: 0 };
+    for (const id in u) { const n = NODE[b.k][id]; if (!n || !u[id]) continue; if (n.cap) { for (const q of ['speed', 'carry', 'value', 'pot', 'yield']) if (n[q]) s[q] *= n[q]; if (n.tray) s.cap *= n.tray; if (n.range) s.range += n.range; if (n.world) s.world = 1; } else if (id === 'range' || id === 'cap' || id === 'carry' || id === 'bat') s[id] += n.x * u[id]; else s[id] *= 1 + n.x * u[id]; }
     if (b.k === 'hive') { s.speed = s.speed === undefined ? 1 : s.speed / (B.speed || 1); s.heat = S.pl[p].b.some(h => h.k === 'heat' && covers(p, h, stat(p, h).range, b)); s.fill = s.heat ? Math.max(1, B.fill) : B.fill; s.bv = B.value; s.season = B.home;
       const hq = S.hx.glass && S.pl[p].b.find(h => h.k === 'hq'); if (hq && covers(p, hq, 2, b)) s.speed *= 1 + .3 * S.hx.glass;
       if (PL[p].space) { const a = air(p); let gl = 0; for (const h of S.pl[p].b) if (h.k === 'glass' && covers(p, h, stat(p, h).range, b)) gl = Math.max(gl, stat(p, h).pot); s.dome = gl; s.air = Math.max(gl ? gl + (B.green ? .3 : 0) : 0, B.green ? 1 : a.air); s.fill *= s.air * (a.fill || 1); s.bv *= a.value || 1; } }
@@ -79,6 +79,8 @@ const SIM = (() => {
   const hiveRate = (p, b) => { const s = stat(p, b); return M.fill * s.fill * s.speed * seasonFill(p, s) * (b.c > 0 ? 1 + .3 * (b.cp || 1) : 1) * (b.d > 0 ? 1 + .6 * (b.dp || 1) : 1) / FILL_SECS; };
   const makeRate = (p, b) => stat(p, b).speed * M.robot * (b.k === 'evader' ? 1 + .15 * S.up.blade : b.k === 'spin' ? 1 + .1 * S.up.drum : 1) * (b.k === 'terra' ? 1 + .3 * S.up.seed : b.k === 'ice' ? bio(p, b.t).ice || 1 : 1) / K[b.k].secs;
   const armSecs = (p, b) => K[b.k].secs / (stat(p, b).speed * M.robot);
+  /* drones run on batteries: so many trips, then back to the pad. Sunlight charges them twice as fast */
+  const flyTrips = (p, b) => DATA.FLY.trips + stat(p, b).bat, chargeSecs = (p, b) => DATA.FLY.trips * DATA.FLY.rest * armSecs(p, b) / (stat(p, b).sun ? 2 : 1);
 
   /* ---- topology: who can reach whom ---- */
   function rewire(p) {
@@ -95,12 +97,13 @@ const SIM = (() => {
   function give(p, b, ty, it) { if (b.k === 'hq') { const d = ty === 'frame' ? S.rack : ty === 'comb' ? S.combs : S.tank; d.n += it.n; d.v += it.v; if (ty === 'frame') S.rack.p = p; } else { b.i.n += it.n; b.i.v += it.v; } }
 
   function tickArm(p, a, dt) {
-    const secs = armSecs(p, a); if (K[a.k].moves) {
+    const secs = armSecs(p, a), fly = K[a.k].fly; if (K[a.k].moves) {
+      if (fly) { if (a.bat === undefined) a.bat = 1; if (!a.job && a.bat < 1) { a.bat = Math.min(1, a.bat + dt / chargeSecs(p, a)); if (a.bat >= 1) a.chg = 0; } if (a.chg) return; }
       let left = dt; for (let g = 0; g < 6 && left > 0; g++) {
         if (!a.job) { a._cd = (a._cd || 0) - left; if (a._cd > 0) return; const j = pickJob(p, a); if (!j) { a._cd = .25 + Math.random() * .1; return; } a.job = j; a.p = 0; }
         const need = (1 - a.p) * secs, d = Math.min(left, need); a.p += d / secs; left -= d; const j = a.job, A = S.pl[p]._id[j.a], B = S.pl[p]._id[j.b];
         if (!j.n && a.p >= .4) { const it = A ? take(p, A, j.w) : { n: 0, v: 0 }; if (A) A._out = 0; if (!it.n) { if (B) B._inc = Math.max(0, (B._inc || 0) - j.w); a.job = null; continue; } if (B) B._inc = Math.max(0, (B._inc || 0) - (j.w - it.n)); j.n = it.n; j.v = it.v; emit('grab', { p, a, A, ty: j.ty }); }
-        if (a.p >= .999) { if (B) { give(p, B, j.ty, j); B._inc = Math.max(0, (B._inc || 0) - j.n); } S.st.moved += j.n; a.last = [j.a, j.b]; a.job = null; }
+        if (a.p >= .999) { if (B) { give(p, B, j.ty, j); B._inc = Math.max(0, (B._inc || 0) - j.n); } S.st.moved += j.n; a.last = [j.a, j.b]; a.job = null; if (fly && (a.bat -= 1 / flyTrips(p, a)) < .5 / flyTrips(p, a)) { a.bat = 0; a.chg = 1; return; } }
       }
     } else { // smoker and pollinator do the rounds
       if (!a._hv.length) return; a.p = (a.p || 0) + dt / secs; if (a.p >= 1) { a.p = 0; const h = a._hv[(a.vi || 0) % a._hv.length], st = stat(p, a); if (a.k === 'smoke') { h.c = 30; h.m = 0; h.cp = st.pot; } else { h.d = 40; h.dp = st.pot; } a.vi = ((a.vi || 0) + 1) % a._hv.length; emit('serve', { p, a, h }); }
@@ -328,7 +331,7 @@ const SIM = (() => {
   const save = () => JSON.stringify(S, (k, v) => k[0] === '_' ? undefined : v);
   load();
   return { get S() { return S; }, get M() { return M; }, G, R, T, on, emit, BEE, TOOL, NODE, fresh, load, save, tick, away, calc, buff, inSeason, count, plotsOwned, estates, biomesUsed, bestTree, points, placesOpen, storeCap, storeRoom, storeFull, goodPrice, hasDrum, byHand, press, spaceOpen, teamSize, effOf, demand, marketOpen, schemeCost, bribeCost, scheme, bribe, at, byId,
-    stat, frameValue, hiveRate, makeRate, armSecs, room, outType, estateRate, estateCost, kindCost, nodeCost, plotCost, toolCost, candleCost, combCost, beeCost, beeLevelCost, breedCost, forSale, ownsAll, unlocked, bulkOpen, why, foot, cells, reach, covers, sizeOf, canUp, build, pull, smoke, takeFrame, handScraped, drum, crank, get crankAt() { return crankAt; }, get spinAt() { return S.rb.spin ? acc.spin % 1 : crankAt * Math.min(drum().cap, Math.floor(S.combs.n)) % 1; },
+    stat, frameValue, hiveRate, makeRate, armSecs, flyTrips, chargeSecs, room, outType, estateRate, estateCost, kindCost, nodeCost, plotCost, toolCost, candleCost, combCost, beeCost, beeLevelCost, breedCost, forSale, ownsAll, unlocked, bulkOpen, why, foot, cells, reach, covers, sizeOf, canUp, build, pull, smoke, takeFrame, handScraped, drum, crank, get crankAt() { return crankAt; }, get spinAt() { return S.rb.spin ? acc.spin % 1 : crankAt * Math.min(drum().cap, Math.floor(S.combs.n)) % 1; },
     rackCount: () => S.rack.n, handCap, handsFree, deliver, linePlan, lineRay, lineLoad, lineFull, lineRate, sink, accepts, rackMax, FORM, formCost, craveCost, sciRate, labRate, fine, answer, rooms, stage, roomCost, bio, alive, green, greenest, air, terraform, dead, sell, tankWorth, robotRate, bionicPace, bionicRate, set inside(v) { inside = v; }, toggleTeam, breed, pairKey, childOf, badge, jelly, earn, goldCatch, bearHit, bearEats };
 })();
 function fmt(n) {

@@ -9,8 +9,8 @@ const HOUSE = (() => {
   let ending = false, helped = false, frameGeo, rods, rail, dropGeo, combMat, lined = null, bay = null, line = null;
   let storeG, storeW, lidW, storeM, tierNow = -1, tapG, tapKey = '', amber, hop, hopT = 9, tankN = 0, fillN = 0, latch = 0, shown = 0, rackIn = 0, rackWas = 0; const CP = V3(), tier = () => SIM.S.hx.cellar; // your containers, and the honey tap that feeds them
   let drum, basket, crankG, motor, level, stream, jar, jarHoney, jars, rackM, arms = [], drone, room, light, narrow = false, FP = V3(-1.6, 2.0, 0), DP = V3(2.35, 0, .1), JP = V3(3.0, 0, 1.45), label;
-  let cur = null, state = 'empty', st = 0, press = null, last = null, dir = V3(1, 0, 0), hover = V3(.9, -.6, 0), idle = 9, combo = 0, comboT = 0, strokes = 0, left = 0, found = 0, speed = 0, bio = false, omega = 0, spinA = 0, flow = 0, fast = 0, wheel = null, sellPop = 0, droneT = 1, lvl = 0, jlvl = 0, key = false, keyU = 0, best = 0, foc = 'all', held = null, wantT = 0, wantF = 'all', asp = 1.4; const cp = V3(0, 3, 14), cl = V3(0, 2, 0);
-  const api = { setView, scene, cam, onCombo: null, onDone: null, onFind: null, onNeed: null, get combo() { return combo; }, get line() { return line; }, get ending() { return ending; }, wet: () => wet(), get bionic() { return bio; }, get arms() { return arms; }, apart: (a, b) => apart(a, b), get cur() { return cur; }, get focus() { return foc; }, get fill() { return Math.max(fillN, jlvl > .8 ? 1 : 0); }, get flowing() { return state === 'squeeze' ? 1 - vol / vol0 : 0; }, setFocus(k) { if (k === 'drum' && SIM.byHand()) k = 'frame'; held = k; if (k) foc = wantF = k; }, get state() { return state; }, get progress() { return cur ? 1 - left / cells.length : 0; } };
+  let cur = null, state = 'empty', st = 0, press = null, last = null, dir = V3(1, 0, 0), hover = V3(.9, -.6, 0), idle = 9, combo = 0, comboT = 0, strokes = 0, left = 0, found = 0, speed = 0, bio = false, omega = 0, spinA = 0, flow = 0, fast = 0, wheel = null, sellPop = 0, droneT = 1, lvl = 0, jlvl = 0, key = false, keyU = 0, best = 0, foc = 'all', asp = 1.4; const cp = V3(0, 3, 14), cl = V3(0, 2, 0);
+  const api = { setView, scene, cam, onCombo: null, onDone: null, onFind: null, onNeed: null, get combo() { return combo; }, get line() { return line; }, get ending() { return ending; }, wet: () => wet(), get bionic() { return bio; }, get arms() { return arms; }, apart: (a, b) => apart(a, b), get cur() { return cur; }, get focus() { return foc; }, get fill() { return Math.max(fillN, jlvl > .8 ? 1 : 0); }, get flowing() { return state === 'squeeze' ? 1 - vol / vol0 : 0; }, get state() { return state; }, get progress() { return cur ? 1 - left / cells.length : 0; } };
   /* the honey on the comb: a sheet of thick liquid on a grid. Each spot holds a depth. It creeps down at a speed that grows with
      depth squared, evens out sideways, clings as a thin film, and the squeegee piles up whatever it meets in front of the rubber. */
   const NX = 100, NY = 58, GX = W / NX, GY = H / NY, FILM = .0045, SP = 15; let fl = new Float32Array(NX * NY), fq = new Float32Array(NX * NY), sheet, funnel, slope = [], ropes, spout = new Float32Array(SP), rate = new Float32Array(SP), vol = 0, vol0 = 1, sqTier = -1, pushed = 0, bow = 0, hand0 = null, FY = 2.35;
@@ -155,12 +155,12 @@ asp = aspect; cam.aspect = aspect; cam.updateProjectionMatrix(); look(1); setPla
     ropes.count = n; ropes.instanceMatrix.needsUpdate = true; slope.forEach((h, k) => { h.userData.k = damp(h.userData.k, Math.min(1, half[k] * .09), half[k] > h.userData.k ? 5 : 1.1, dt); const v = h.userData.k; h.visible = v > .01; h.scale.set(1.08, .015 + v * .1, .1 + v * .2); }); const v = Math.max(slope[0].userData.k, slope[1].userData.k); if (funnel.visible && v > .02) flow = Math.max(flow, Math.min(1.2, .2 + v * 1.4)); return all;
   }
 
-  /* the camera leans in on the job at hand: the frame, then the drum, then the jar */
-  const has = k => k === 'frame' ? !!cur || SIM.S.rack.n > 0 || SIM.byHand() && SIM.S.combs.n >= 1 : k === 'drum' ? SIM.S.combs.n >= 1 && !SIM.byHand() : k === 'jar' ? SIM.S.tank.n >= 1 : true;
-  function nextJob() { const R = SIM.S.rb; return has('frame') ? 'frame' : has('drum') && !R.spin ? 'drum' : has('jar') && !R.sell ? 'jar' : 'all'; }
+  /* what there is to do: your frame first, then the spinner */
+  const nextJob = () => cur || SIM.S.rack.n > 0 || SIM.byHand() && SIM.S.combs.n >= 1 ? 'frame' : SIM.S.combs.n >= 1 && !SIM.S.rb.spin ? 'drum' : 'all';
+  /* one steady view of the lot: your frame, the spinner and the store */
   function look(k) {
-    const n = narrow, [x, y, w, h] = lined && (foc === 'all' || foc === 'frame') ? n ? [0, 3.95, 5.3, 9.6] : [.25, 2.85, 8.9, 6.2] : { all: n ? [0, 2.42, 5.5, 6.9] : [.3, 1.93, 9.2, 5], frame: SIM.byHand() ? n ? [0, 2.6, 4.75, 5.4] : [FP.x + .3, 1.95, 6.6, 5.2] : n ? [0, 3.35, 4.75, 4.6] : [FP.x + .2, 2.2, 6.2, 3.95], drum: n ? [DP.x + .45, 1.25, 4.1, 4.2] : [DP.x + .7, 1.35, 5.4, 3.9], jar: n ? [(JP.x + CP.x) / 2, .85, 3.8, 3.4] : [(JP.x + CP.x) / 2, .8, 4.8, 2.9] }[foc], t = Math.tan(17 * Math.PI / 180), d = Math.max(h / 2 / t, w / 2 / t / asp);
-    cp.lerp(V3(x, y + (n ? 1.28 : 1.17) * (foc === 'all' ? 1 : .7), d + .4 + (foc === 'jar' ? 1.2 : foc === 'drum' ? .6 : 0)), k); cl.lerp(V3(x, y, foc === 'jar' ? 1 : 0), k); cam.position.copy(cp); cam.lookAt(cl); cam.updateMatrixWorld();
+    const n = narrow, hb = SIM.byHand(), [x, y, w, h] = lined ? n ? [0, 3.95, 5.3, 9.6] : [.45, 2.68, 9.9, 6.5] : hb ? n ? [0, 2.6, 4.75, 5.4] : [FP.x + .3, 1.95, 6.6, 5.2] : n ? [0, 2.42, 5.1, 6.9] : [.45, asp > 1.5 ? 1.72 : 1.93, 9.9, 5.2], t = Math.tan(17 * Math.PI / 180), d = Math.max(h / 2 / t, w / 2 / t / asp);
+    cp.lerp(V3(x, y + (n ? 1.28 : 1.17) * (hb || lined ? .7 : 1), d + .4), k); cl.lerp(V3(x, y, 0), k); cam.position.copy(cp); cam.lookAt(cl); cam.updateMatrixWorld();
   }
 
   /* ---- a fresh frame ---- */
@@ -259,7 +259,7 @@ asp = aspect; cam.aspect = aspect; cam.updateProjectionMatrix(); look(1); setPla
 
   function update(dt, t) {
     const S = SIM.S, M = SIM.M; idle += dt; st += dt; speed *= Math.exp(-dt * 9); if (comboT > 0 && (comboT -= dt) <= 0) { combo = 0; if (api.onCombo) api.onCombo(0); }
-    setBlade(); setRubber(); bench(false, dt); if (held && !has(held)) held = null; { const nx = held || nextJob(); if (nx !== wantF) { wantF = nx; wantT = 0; } else if (nx !== foc && (wantT += dt) > (foc === 'all' ? .05 : .45) && !press && !wheel) foc = nx; } look(REDUCED ? 1 : 1 - Math.exp(-dt * 4.2));
+    setBlade(); setRubber(); bench(false, dt); if (!press && !wheel) foc = nextJob(); look(REDUCED ? 1 : 1 - Math.exp(-dt * 4.2));
     if (!!S.rb.scrape !== lined) { lined = !!S.rb.scrape; placeBay(); roomKey = ''; setPlace(cur ? cur.p : S.cur); }
     if (!cur && state === 'empty') { if (SIM.byHand() && S.combs.n >= 1) newFrame(S.rack.p || 0, true); else { const p = SIM.takeFrame(); if (p >= 0) newFrame(p); } }
     bio = S.up.bionic > 0 && !!cur && (state === 'scrape' || state === 'squeeze') && !press && !wheel && !key && idle > 1.3; const drive = key || bio, pace = bio ? SIM.bionicPace() : M.blade * .9; if (bio) { strokes = 9; helped = true; } // no one-stroke badge for machines
@@ -396,7 +396,7 @@ asp = aspect; cam.aspect = aspect; cam.updateProjectionMatrix(); look(1); setPla
     return o;
   }
   SIM.on('auto', () => { api.autoT = 3; }); SIM.on('spun', () => { flow = 1; }); SIM.on('sell', e => { sellPop = 1; if (!scene.visible) return; const n = e.hand ? 16 : 2; for (let i = 0; i < n; i++) coins.add({ p: CP.clone().add(V3((Math.random() - .5) * .5, .9, 0)), v: V3((Math.random() - .5) * 3, 3 + Math.random() * 3.5, Math.random() * 1.6), s: 1, w: 12, floor: .05, life: 1.6 }); });
-  Object.assign(api, { init, layout, update, down, move, up, setPlace, setKey(v) { key = v; if (!v) dropCurl(); if (v) { idle = 0; if (!cur && S0()) take(); } }, jarPos: () => CP.clone().add(V3(0, storeM.top + .3, 0)), spots: () => [JP.clone().add(V3(-.52, .5, 0)), CP.clone().add(V3(0, storeM.top + .08, 0))].map(v => v.project(cam)), framePos: () => FP.clone(), drumPos: drumTop, reset() { held = null; cur = null; state = 'empty'; dropCurl(); if (line) { line.state = 'empty'; line.cu.visible = false; } } });
+  Object.assign(api, { init, layout, update, down, move, up, setPlace, setKey(v) { key = v; if (!v) dropCurl(); if (v) { idle = 0; if (!cur && S0()) take(); } }, jarPos: () => CP.clone().add(V3(0, storeM.top + .3, 0)), spots: () => [JP.clone().add(V3(-.52, .5, 0)), CP.clone().add(V3(0, storeM.top + .08, 0)), DP.clone().add(V3(-DR * .5, 1 + DH + .3, 0).multiplyScalar(drum.scale.y)), FP.clone().add(V3(-W / 2 + .75, H / 2 + .2, .15))].map(v => v.project(cam)), framePos: () => FP.clone(), drumPos: drumTop, reset() { cur = null; state = 'empty'; dropCurl(); if (line) { line.state = 'empty'; line.cu.visible = false; } } });
   const S0 = () => SIM.rackCount() > 0;
   return api;
 })();
