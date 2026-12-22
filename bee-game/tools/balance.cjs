@@ -13,7 +13,7 @@ while (SIM.S.t < limit && SIM.S.comb < 6) {
   if (SIM.R.gold && SIM.R.gold.t > 2) SIM.goldCatch(); if (SIM.R.bear && !SIM.R.bear.gone) SIM.bearHit();
   const manual = SIM.R.rate < 20; hand -= dt;
   if (manual) q._hives.forEach(h => { if (h.r && Math.random() < .06) { if (h.m > (S.goal === 5 ? .2 : .7)) SIM.smoke(h.id, 1); SIM.pull(h.id); } });
-  if (hand <= 0 && S.rack.n) { SIM.takeFrame(); SIM.handScraped(0, 40, 145, 3, 0); if (Math.random() < .4) SIM.jelly(1); hand = manual ? 8 : 45; }
+  if (hand <= 0 && S.rack.n) { SIM.takeFrame(); SIM.handScraped(0, 2.6, 40, 3, 0); if (Math.random() < .4) SIM.jelly(1); hand = manual ? 8 : 45; }
   if (S.combs.n) { if (SIM.hasDrum()) SIM.crank(.2); else if (Math.random() < .03) SIM.press(); } if (S.tank.n && Math.random() < .06) SIM.sell(1e9, true);
   if (n % 4) continue;
   if (!S.st.piped && S.goal >= 10 && !q._lines.length && S.cash > 60) { const hq = q.b.find(b => b.k === 'hq'); for (const h of q._hives) if (typeof B.line(h.id, hq.id) !== 'string') break; }

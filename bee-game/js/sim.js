@@ -17,7 +17,7 @@ const SIM = (() => {
       mk: { push: 0, heat: 0, spring: 0, halt: 0, n: 0, raids: 0 },
       season: 0, seasonT: 0, year: 0, order: { need: 6, have: 0, done: false },
       st: { pulled: 0, hand: 0, spun: 0, sales: 0, smoked: 0, candles: 0, gold: 0, bred: 0, bear: 0, bearFed: 0, stung: 0, frames: 0, earned: 0,
-        combo: 0, purist: 0, cat: 0, boop: 0, orb: 0, orders: 0, snow: 0, moved: 0, machined: 0, auto: 0, cells: 0, green: 0, heard: 0, pressed: 0, aged: 0, piped: 0, merged: 0, leaf: 0 },
+        combo: 0, mult: 1, purist: 0, cat: 0, boop: 0, orb: 0, orders: 0, snow: 0, moved: 0, machined: 0, auto: 0, cells: 0, green: 0, heard: 0, pressed: 0, aged: 0, piped: 0, merged: 0, leaf: 0 },
       set: { sound: true, music: true, agent: true },
     };
   }
@@ -272,7 +272,7 @@ const SIM = (() => {
   }
   function smoke(id, dt) { const h = byId(S.cur, id); if (!h) return; h.m = Math.max(0, h.m - dt * 1.6); if (h.m === 0 && !(h.c > 20)) { if (!(h.c > 1)) { S.st.smoked++; emit('calm', h); } h.c = 30; h.cp = 1; } }
   function takeFrame() { const r = S.rack; if (r.n < 1) return -1; const v = r.v / r.n; r.n--; r.v -= v; if (!r.n) r.v = 0; S.held = { p: r.p, v }; return r.p; }
-  function handScraped(p, combo, cells, strokes, finds) { S.st.hand++; S.st.combo = Math.max(S.st.combo, combo); if (S.st.auto > 0) S.st.purist++; S.art = Math.min(25, S.art + 1); S.artT = 90; calc(); const bonus = Math.min(1, combo / cells) * .6 + (finds || 0) * .05; S.combs.n++; S.combs.v += (S.held ? S.held.v : PL[p].v) * (1 + bonus); S.held = null; frames(1); S.wax += 3; if (strokes === 1) badge('s_stroke'); return bonus; }
+  function handScraped(p, mult, streak, strokes, finds) { S.st.hand++; S.st.combo = Math.max(S.st.combo, streak); S.st.mult = Math.max(S.st.mult, mult); if (S.st.auto > 0) S.st.purist++; S.art = Math.min(25, S.art + 1); S.artT = 90; calc(); const bonus = mult - 1 + (finds || 0) * .05; S.combs.n++; S.combs.v += (S.held ? S.held.v : PL[p].v) * (1 + bonus); S.held = null; frames(1); S.wax += 3; if (strokes === 1) badge('s_stroke'); return bonus; }
   const drum = (l = S.up.drum) => ({ turns: Math.max(1.2, 3.4 - .32 * l), cap: 2 + l * 2 });
   function spun(n, crew) { const c = S.combs; n = Math.min(n, Math.floor(c.n)); if (n < 1) return; const v = c.v * n / c.n; c.n -= n; c.v -= v; if (c.n < 1) { c.n = 0; c.v = 0; } pour(n, v, crew); S.st.spun += n; emit('spun', n); }
   /* before the spinner, honey is pushed off the comb by hand. It is slower, and worth more */

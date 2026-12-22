@@ -412,6 +412,7 @@ DATA.badges = [
   { id: 'first',   name: 'First scrape',     desc: 'Uncap a frame by hand', ok: S => S.st.hand >= 1 },
   { id: 'hand25',  name: 'Steady hand',      desc: 'Uncap 25 frames by hand', ok: S => S.st.hand >= 25 },
   { id: 'hand100', name: 'Wax whisperer',    desc: 'Uncap 100 frames by hand', ok: S => S.st.hand >= 100 },
+  { id: 'hot',     name: 'Hot streak',       desc: 'Finish a frame at ×4', ok: S => S.st.mult >= 4 },
   { id: 'combo',   name: 'Smooth operator',  desc: 'Uncap 60 cells in one unbroken combo', ok: S => S.st.combo >= 60 },
   { id: 'artisan', name: 'Artisan',          desc: 'Reach a 10-frame artisan streak', ok: S => S.art >= 10 },
   { id: 'row',     name: 'Buzzing suburb',   desc: 'Keep 12 hives', ok: () => HAS('hive') >= 12 },
