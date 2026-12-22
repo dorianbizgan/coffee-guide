@@ -126,7 +126,7 @@ const SIM = (() => {
     const secs = armSecs(p, a), fly = K[a.k].fly; if (K[a.k].moves) {
       if (fly) { if (a.bat === undefined) a.bat = 1; if (!a.job && a.bat < 1) { a.bat = Math.min(1, a.bat + dt / chargeSecs(p, a)); if (a.bat >= 1) a.chg = 0; } if (a.chg) return; }
       let left = dt; for (let g = 0; g < 6 && left > 0; g++) {
-        if (!a.job) { a._cd = (a._cd || 0) - left; if (a._cd > 0) return; const j = pickJob(p, a); if (!j) { a._cd = .25 + Math.random() * .1; return; } a.job = j; a.p = 0; }
+        if (!a.job) { a._cd = (a._cd || 0) - left; if (a._cd > 0) return; const j = pickJob(p, a, fly); if (!j) { a._cd = .25 + Math.random() * .1; return; } a.job = j; a.p = 0; a._see = 0; }
         const need = (1 - a.p) * secs, d = Math.min(left, need); a.p += d / secs; left -= d; const j = a.job, A = S.pl[p]._id[j.a], B = S.pl[p]._id[j.b];
         if (!j.n && a.p >= .4) { const it = A ? take(p, A, j.w) : { n: 0, v: 0 }; if (A) A._out = 0; if (!it.n) { if (B) B._inc = Math.max(0, (B._inc || 0) - j.w); a.job = null; continue; } if (B) B._inc = Math.max(0, (B._inc || 0) - (j.w - it.n)); j.n = it.n; j.v = it.v; emit('grab', { p, a, A, ty: j.ty }); }
         if (a.p >= .999) { if (B) { give(p, B, j.ty, j); B._inc = Math.max(0, (B._inc || 0) - j.n); } S.st.moved += j.n; a.last = [j.a, j.b]; a.job = null; if (fly && (a.bat -= 1 / flyTrips(p, a)) < .5 / flyTrips(p, a)) { a.bat = 0; a.chg = 1; return; } }
@@ -135,9 +135,11 @@ const SIM = (() => {
       if (!a._hv.length) return; a.p = (a.p || 0) + dt / secs; if (a.p >= 1) { a.p = 0; const h = a._hv[(a.vi || 0) % a._hv.length], st = stat(p, a); if (a.k === 'smoke') { h.c = 30; h.m = 0; h.cp = st.pot; } else { h.d = 40; h.dp = st.pot; } a.vi = ((a.vi || 0) + 1) % a._hv.length; emit('serve', { p, a, h }); }
     }
   }
-  function pickJob(p, a) { // downstream first, so nothing backs up; the Honey House only gets what no machine wants
+  /* a drone waits for a load worth the trip: a hive that is nearly full, or whatever has been lying about for 40 seconds */
+  const worth = (p, a, s, cap) => Math.max(1, Math.ceil(Math.min(cap, stat(p, s).cap) * .6));
+  function pickJob(p, a, fly) { // downstream first, so nothing backs up; the Honey House only gets what no machine wants
     const cap = stat(p, a).carry; for (const ty of ['ice', 'jar', 'comb', 'frame']) {
-      let A = null, best = 0; for (const s of a._src) if (outType(s) === ty) { const n = outN(s) - (s._out || 0); if (n >= 1 && n > best) { best = n; A = s; } } if (!A) continue;
+      let A = null, best = 0; for (const s of a._src) if (outType(s) === ty) { let n = outN(s) - (s._out || 0); if (fly && n >= 1) { if (s.k === 'hive') n = Math.floor(n + Math.min(.99, (s.f || 0) + .2)); /* the next frame will be ready by the time it gets there */ if (n < worth(p, a, s, cap)) { a._see = a._see || S.t; if (S.t - a._see < 40) continue; } } if (n >= 1 && n > best) { best = n; A = s; } } if (!A) continue;
       let B = null, br = 0; for (const d of a._dst) if (d.k !== 'hq' && d !== A) { const r = room(p, d, ty); if (r >= 1 && r > br) { br = r; B = d; } } if (!B) { const machine = a._dst.some(d => d.k !== 'hq' && K[d.k].makes[0] === ty), h = a._dst.find(d => d.k === 'hq'); if (h && !machine && room(p, h, ty) >= 1) { B = h; br = room(p, h, ty); } } if (!B) continue;
       const w = Math.min(cap, Math.floor(best), Math.floor(br)); B._inc = (B._inc || 0) + w; A._out = (A._out || 0) + w; return { a: A.id, b: B.id, ty, w, n: 0, v: 0 };
     } return null;
@@ -331,9 +333,10 @@ const SIM = (() => {
   function bearHit() { const b = R.bear; if (!b || b.gone) return; if (--b.hp <= 0) { b.gone = 'shoo'; S.st.bear++; S.wax += 12; T.bear = 240 + Math.random() * 160; emit('bearGone', 'shoo'); } }
   function bearEats() { const b = R.bear; if (!b || b.gone) return; if (S.up.picnic) { b.gone = 'gift'; jelly(Math.ceil(2 * M.jelly)); emit('bearGone', 'gift'); } else { b.gone = 'fed'; S.st.bearFed++; const h = byId(b.p, b.id); if (h) { h.r = 0; h.f = 0; } emit('bearGone', 'fed'); } T.bear = 240 + Math.random() * 160; }
   function visitors(dt) {
-    const hv = S.pl[S.cur]._hives || [], any = () => hv[Math.floor(Math.random() * hv.length)].id;
-    if (S.st.sales >= 2) { if (R.gold) { R.gold.t += dt; if (R.gold.t > 14) { if (S.up.net) goldCatch(); else { R.gold = null; T.gold = (80 + Math.random() * 70) / M.gold; } } } else if ((T.gold -= dt) <= 0) { R.gold = { t: 0, seed: Math.random() }; emit('goldHere'); } }
-    if (hv.length && count('hive') >= 5) { if (R.bear) { if (R.bear.p !== S.cur) R.bear = null; else if (R.bear.gone && (R.bear.out = (R.bear.out || 0) + dt) > 5) R.bear = null; else if (!R.bear.gone && count('bearm')) { const h = byId(S.cur, R.bear.id), a = h && S.pl[S.cur].b.find(b => b.k === 'bearm' && covers(S.cur, b, stat(S.cur, b).range, h)); R.bear.age = (R.bear.age || 0) + dt; R.bear.held = !!a; if (a && R.bear.age > 3.6) { /* the bear walks up first */ a._hug = S.t; if ((R.bear.arm = (R.bear.arm || 0) + dt) > .8) { R.bear.arm = 0; emit('hug', { p: S.cur, a, h }); bearHit(); } } } } else if ((T.bear -= dt) <= 0) { R.bear = { p: S.cur, id: any(), hp: 5, gone: null }; emit('bearHere'); } }
+    const hv = S.pl[S.cur]._hives || [], g = G(S.cur), dry = t => !DATA.biomes[g.tiles[t].b].water;
+    const any = () => { const L = hv.filter(h => dry(h.t) && g.nb[h.t].some(dry)); return L.length ? L[Math.floor(Math.random() * L.length)].id : null; }; // offshore hives are bear-proof
+    if (S.st.sales >= 2 && !inside) { if (R.gold) { R.gold.t += dt; if (R.gold.t > 14) { if (S.up.net) goldCatch(); else { R.gold = null; T.gold = (80 + Math.random() * 70) / M.gold; } } } else if ((T.gold -= dt) <= 0) { R.gold = { t: 0, seed: Math.random() }; emit('goldHere'); } }
+    if (hv.length && count('hive') >= 5) { if (R.bear) { if (R.bear.p !== S.cur) R.bear = null; else if (R.bear.gone && (R.bear.out = (R.bear.out || 0) + dt) > 5) R.bear = null; else if (!R.bear.gone && count('bearm')) { const h = byId(S.cur, R.bear.id), a = h && S.pl[S.cur].b.find(b => b.k === 'bearm' && covers(S.cur, b, stat(S.cur, b).range, h)); R.bear.age = (R.bear.age || 0) + dt; R.bear.held = !!a; if (a && R.bear.age > 4.4) { /* the bear walks up first */ a._hug = S.t; if ((R.bear.arm = (R.bear.arm || 0) + dt) > .8) { R.bear.arm = 0; emit('hug', { p: S.cur, a, h }); bearHit(); } } } } else if ((T.bear -= dt) <= 0) { const id = any(); if (id === null) T.bear = 60; else { R.bear = { p: S.cur, id, hp: 5, gone: null }; emit('bearHere'); } } }
   }
 
   /* ---- time ---- */

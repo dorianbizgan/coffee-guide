@@ -52,7 +52,7 @@ DATA.air = [
 /* The financial year. Seasons only touch Planet Bee's hives. */
 DATA.SEASON_SECS = 150;
 DATA.seasons = [
-  { id: 'spring', q: 'Q1', name: 'Spring', col: '#ff7fa8', home: 0, text: 'Hives cost 25% less. Twice the angel investors.' },
+  { id: 'spring', q: 'Q1', name: 'Spring', col: '#ff7fa8', home: 0, text: 'Hives cost 25% less. Twice the foreign investors.' },
   { id: 'summer', q: 'Q2', name: 'Summer', col: '#3f9d4a', home: 1, text: 'Hives fill 40% faster.' },
   { id: 'fall',   q: 'Q3', name: 'Fall',   col: '#d9601e', home: 2, text: 'Honey sells for 40% more. Maple pays double.' },
   { id: 'winter', q: 'Q4', name: 'Winter', col: '#3f7fb8', home: 3, text: 'Hives at half speed. Double jelly, half-price breeding.' },
@@ -290,7 +290,7 @@ DATA.bees = [
   { id: 'carni', role: 'Go-getter', name: 'Carniolan',     tier: 2, eff: .35, stat: 'fill',  say: n => `Hives fill ${n}% faster`, look: ['#b58a5a', '#33261f', '#e4d3b8', '#eef3f5'], from: ['honey', 'bumble'], clue: 'Everyday gold, crossed with something rounder.' },
   { id: 'sting', role: 'Hive resources', name: 'Stingless bee', tier: 2, eff: .30, stat: 'jelly', say: n => `${n}% more royal jelly, and stings never land`, look: ['#e8702a', '#4a1d0f', '#ffc79c', '#fff0e0'], from: ['honey', 'mason'], clue: 'Everyday gold that learned masonry instead of violence.' },
   { id: 'orchid', role: 'Influencer', name: 'Orchid bee',    tier: 3, eff: .30, stat: 'price', say: n => `Honey sells for ${n}% more`, look: ['#18b58a', '#0a4f55', '#7ff0c0', '#d6fff6'], from: ['bumble', 'leaf'], clue: 'Something round that fell in love with something leafy.' },
-  { id: 'blue', role: 'Blue-chip stock', name: 'Blue-banded bee', tier: 3, eff: .60, stat: 'gold', say: n => `Angel investors visit ${n}% more often`, look: ['#3aa0ff', '#132a56', '#ffd98a', '#e2f0ff'], from: ['sting', 'carni'], clue: 'Harmless, mountain-born, very blue.' },
+  { id: 'blue', role: 'Blue-chip stock', name: 'Blue-banded bee', tier: 3, eff: .60, stat: 'gold', say: n => `Foreign investors visit ${n}% more often`, look: ['#3aa0ff', '#132a56', '#ffd98a', '#e2f0ff'], from: ['sting', 'carni'], clue: 'Harmless, mountain-born, very blue.' },
   { id: 'night', role: 'Night shift', name: 'Night bee',     tier: 3, eff: .50, stat: 'away',  say: n => `Earn ${n}% more while you are away`, look: ['#6d5bd0', '#231a4d', '#c4b8ff', '#e8e4ff'], from: ['carni', 'carpenter'], clue: 'A mountain bee that took up night work in timber.' },
   { id: 'vulture', role: 'Vulture capitalist', name: 'Vulture bee',  tier: 4, eff: .70, stat: 'jelly', say: n => `${n}% more royal jelly. Do not ask how`, look: ['#a3243b', '#2a0b12', '#e78a92', '#f7dfe0'], from: ['sting', 'night'], clue: 'No sting, no daylight, no manners.' },
   { id: 'comet', role: 'Meteoric hire', name: 'Comet bee',     tier: 5, eff: .80, stat: 'fill',  say: n => `Hives fill ${n}% faster`, look: ['#ffe9a8', '#ff7a1a', '#ffffff', '#fff2c2'], from: ['orchid', 'night'], clue: 'An emerald and the dark. Needs vacuum.', space: 1 },
@@ -336,7 +336,7 @@ DATA.goals = [
   { t: 'Breed a new bee', go: 'up:bees', how: 'In Upgrades, under Bees. Pick two bees you own.', p: S => [S.st.bred, 1], r: { jelly: 6 } },
   { t: 'Pave a plot into a Combglomerate', go: 'estate', how: 'Tap a plot of yours. It earns without any buildings.', p: () => [SIM.estates(), 1], r: { jelly: 6 } },
   { t: 'Own a quarter of Planet Bee', go: 'plot', how: 'Zoom out to buy faster.', p: () => [SIM.plotsOwned(0), 23], r: { jelly: 10 } },
-  { t: 'Sign an angel investor', go: '', how: 'Tap the golden bee when it flies past.', p: S => [S.st.gold, 1], r: { jelly: 3 } },
+  { t: 'Sign a foreign investor', go: '', how: 'Tap the UFO before it flies off.', p: S => [S.st.gold, 1], r: { jelly: 3 } },
   { t: 'Own half of Planet Bee', go: 'plot', how: 'The bees never asked who owned the first half.', p: () => [SIM.plotsOwned(0), 46], r: { jelly: 14 } },
   { t: 'Make the honey habit-forming', go: 'up:lab', how: 'Stickiness, under Lab in Upgrades. Entirely legal.', p: S => [S.crave, 3], r: { jelly: 8 } },
   { t: 'Run five Combglomerates', go: 'estate', how: 'Tap plots of yours to pave them.', p: () => [SIM.estates(), 5], r: { jelly: 15 } },
@@ -460,7 +460,7 @@ DATA.badges = [
   { id: 'h96',     name: 'Whole-planet honey',         desc: 'Own every plot on Planet Bee', ok: () => SIM.plotsOwned(0) >= 92 },
   { id: 'robots',  name: 'Redundancies',     desc: 'Sell a jar no human ever touched', ok: S => S.st.auto >= 1 },
   { id: 'robot12', name: 'Vice president of arm', desc: 'Employ 12 arms and drones', ok: () => HAS('grab') + HAS('long') + HAS('drone') + HAS('smoke') + HAS('push') >= 12 },
-  { id: 'gold10',  name: 'Series Bee funding',        desc: 'Sign 10 angel investors', ok: S => S.st.gold >= 10 },
+  { id: 'gold10',  name: 'Series Bee funding',        desc: 'Sign 10 foreign investors', ok: S => S.st.gold >= 10 },
   { id: 'bear',    name: 'Bullish',          desc: 'Chase off a bear market', ok: S => S.st.bear >= 1 },
   { id: 'est10',   name: 'Urban sprawl',     desc: 'Run ten Combglomerates', ok: () => SIM.estates() >= 10 },
   { id: 'biome6',  name: 'Terroir',          desc: 'Run hives in six different biomes', ok: () => SIM.biomesUsed() >= 6 },

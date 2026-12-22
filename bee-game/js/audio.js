@@ -55,6 +55,7 @@ const SND = (() => {
     sting() { if (on()) { tone(240, 0, .28, .14, 'sawtooth', out, 90); } },
     puff() { if (on()) hiss(.35, 420, .3, .6); },
     clank() { if (on()) { tone(95, 0, .12, .18, 'square', out, 60); hiss(.06, 3200, .1, 3); } },
+    ufo() { if (on()) { const a = note(7), b = note(11); tone(a, 0, .5, .05, 'sine', out, b); tone(b, .42, .45, .05, 'sine', out, a * 1.122); tone(a * 1.122, .8, .9, .05, 'sine', out, b * 1.122); } },
     meow() { if (on()) { tone(520, 0, .18, .10, 'sawtooth', out, 760); tone(760, .16, .3, .08, 'sawtooth', out, 430); } },
     bad() { if (on()) { tone(220, 0, .2, .1, 'triangle'); tone(165, .15, .3, .1, 'triangle'); } },
     music() { // called every frame: fetch the waltz once it is wanted, then fade it in and out
