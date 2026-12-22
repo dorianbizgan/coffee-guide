@@ -81,6 +81,7 @@ function initKit(renderer) {
   MAT.metal = std({ vertexColors: true, roughness: .26, metalness: .85, envMapIntensity: 1.3 });
   MAT.glow = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
   MAT.glass = new THREE.MeshPhysicalMaterial({ envMap: env, envMapIntensity: 1.5, color: '#eafaff', roughness: .04, metalness: 0, transparent: true, opacity: .22, clearcoat: 1, depthWrite: false, side: THREE.DoubleSide });
+  MAT.amber = new THREE.MeshStandardMaterial({ color: '#f08c00', emissive: '#e07000', emissiveIntensity: .42, roughness: .35, envMap: env, envMapIntensity: .35 }); MAT.clear = new THREE.MeshPhysicalMaterial({ envMap: env, envMapIntensity: .8, color: '#ffffff', roughness: .06, transparent: true, opacity: .1, clearcoat: 1, depthWrite: false }); /* honey in a jar or a vat, indoors and out */
   MAT.honey = new THREE.MeshPhysicalMaterial({ envMap: env, envMapIntensity: 1.15, color: '#ffa000', roughness: .12, clearcoat: 1, clearcoatRoughness: .04, emissive: '#d96a00', emissiveIntensity: .30, transparent: true, opacity: .95 });
   MAT.land = landMat(); MAT.grass = grassMat();
   MAT.wing = new THREE.MeshStandardMaterial({ envMap: env, color: '#eef9ff', roughness: .2, transparent: true, opacity: .6, side: THREE.DoubleSide, depthWrite: false });
@@ -106,7 +107,7 @@ function landMat() {
   }; return m;
 }
 function grassMat() { const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide }); m.onBeforeCompile = s => { s.uniforms.uT = GROUND.time; s.vertexShader = 'uniform float uT;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_INSTANCING\n{vec3 o=instanceMatrix[3].xyz;transformed.x+=sin(uT*1.8+o.x*1.3+o.y)*position.y*.35;transformed.z+=cos(uT*1.4+o.z*1.1)*position.y*.25;}\n#endif'); }; return m; }
-function honeyTone(p) { const t = DATA.planets[p].tone; MAT.honey.color.set(t[0]).lerp(new THREE.Color(t[1]), .22); MAT.honey.emissive.set(t[1]); }
+function honeyTone(p) { const t = DATA.planets[p].tone; MAT.honey.color.set(t[0]).lerp(new THREE.Color(t[1]), .22); MAT.honey.emissive.set(t[1]); MAT.amber.color.copy(MAT.honey.color).multiplyScalar(.92); }
 function tex(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h, c); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }
 const FONT = '"Grandstander","Baloo 2","Trebuchet MS",sans-serif';
 

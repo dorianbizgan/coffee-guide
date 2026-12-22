@@ -10,20 +10,21 @@ SIM.on('air', e => mark(`   ${DATA.planets[e.p].name}: ${e.a.name}`)); SIM.on('r
 const dt = .25, limit = (+process.argv[2] || 5) * 3600, B = SIM.build; let hand = 0, n = 0;
 while (SIM.S.t < limit && SIM.S.comb < 6) {
   const S = SIM.S, q = S.pl[S.cur], g = SIM.G(S.cur); SIM.tick(dt); n++;
-  if (SIM.R.gold && SIM.R.gold.t > 2) SIM.goldCatch(); if (SIM.R.dance && SIM.R.dance.t > 5) SIM.danceDone(Math.random() < .7); if (SIM.R.bear && !SIM.R.bear.gone) SIM.bearHit();
+  if (SIM.R.gold && SIM.R.gold.t > 2) SIM.goldCatch(); if (SIM.R.bear && !SIM.R.bear.gone) SIM.bearHit();
   const manual = SIM.R.rate < 20; hand -= dt;
-  if (manual) q._hives.forEach(h => { if (h.r && Math.random() < .06) { if (h.m > .7) SIM.smoke(h.id, 1); SIM.pull(h.id); } });
+  if (manual) q._hives.forEach(h => { if (h.r && Math.random() < .06) { if (h.m > (S.goal === 5 ? .2 : .7)) SIM.smoke(h.id, 1); SIM.pull(h.id); } });
   if (hand <= 0 && S.rack.n) { SIM.takeFrame(); SIM.handScraped(0, 40, 145, 3, 0); if (Math.random() < .4) SIM.jelly(1); hand = manual ? 8 : 45; }
   if (S.combs.n) { if (SIM.hasDrum()) SIM.crank(.2); else if (Math.random() < .03) SIM.press(); } if (S.tank.n && Math.random() < .06) SIM.sell(1e9, true);
   if (n % 4) continue;
+  if (!S.st.piped && S.goal >= 10 && !q._lines.length && S.cash > 60) { const hq = q.b.find(b => b.k === 'hq'); for (const h of q._hives) if (typeof B.line(h.id, hq.id) !== 'string') break; }
   if (S.wax > SIM.candleCost() * 1.2) B.candle(DATA.candles[n / 4 % 3 | 0].id);
   for (const b of DATA.bees) { if (S.bees[b.id]) continue; if (b.buy !== undefined) { B.bee(b.id); break; } if (b.from.every(f => S.bees[f]) && (!b.space || SIM.spaceOpen())) { SIM.breed(...b.from); break; } }
   S.team = Object.keys(S.bees).sort((a, b) => SIM.BEE[b].tier - SIM.BEE[a].tier).slice(0, SIM.teamSize());
   // options: [score, cost, action], smallest score first
   const O = [], add = (w, c, f) => O.push([c * w, c, f]);
   DATA.formulas.forEach(f => { if (f.id !== 'raw' && B.form(f.id)) mark('   formula: ' + f.name); }); if (S.sci > SIM.craveCost() * 1.5 && B.craveUp()) mark('   crave: ' + DATA.crave[S.crave].name); if (SIM.R.hear) SIM.answer(S.jelly > 40 ? 'leaf' : 'blame'); B.pour(S.forms.dark ? 'dark' : S.forms.hot ? 'hot' : S.forms.lite ? 'lite' : 'raw');
-  for (const [k, max] of [['lab', 4], ['solar', 6]]) if (SIM.unlocked(k) && S.goal > 12 && SIM.count(k) < max && n % 16 === 0) { const t = q.own.flatMap(i => q.est[i] ? [] : g.plots[i].tiles).find(t => !SIM.why(k, t)); if (t !== undefined) add(.8, SIM.kindCost(k), () => B.place(k, t)); }
-  DATA.rooms.forEach(r => { if (S.hx[r.id] < r.max && S.goal > 12) add(1, SIM.roomCost(r.id), () => B.room(r.id)); });
+  for (const [k, max] of [['lab', 4], ['solar', 6]]) if (SIM.unlocked(k) && S.goal > 14 && SIM.count(k) < max && n % 16 === 0) { const t = q.own.flatMap(i => q.est[i] ? [] : g.plots[i].tiles).find(t => !SIM.why(k, t)); if (t !== undefined) add(.8, SIM.kindCost(k), () => B.place(k, t)); }
+  DATA.rooms.forEach(r => { if (S.hx[r.id] < r.max && (S.goal > 14 || r.id === 'cellar' && S.tank.n > SIM.storeCap() * .6)) add(1, SIM.roomCost(r.id), () => B.room(r.id)); });
   DATA.tools.forEach(t => { if (S.up[t.id] < t.max && (!t.space || SIM.spaceOpen())) add(t.max === 1 ? .8 : 1, SIM.toolCost(t.id), () => B.tool(t.id)); });
   const dl = DATA.deals.find(d => !S.deals[d.id]); if (dl) add(.5, dl.cost, () => B.deal(dl.id));
   const np = S.pl.findIndex(p => !p.open); if (np > 0 && SIM.ownsAll(np - 1)) add(.15, DATA.planets[np].open, () => B.planet(np)); if (S.pl[3].open) add(.1, SIM.combCost(), () => B.ring());
@@ -38,7 +39,7 @@ while (SIM.S.t < limit && SIM.S.comb < 6) {
   if (q.b.length < 6) add(.5, SIM.kindCost('hive'), () => { const t = GEO.within(g, g.hq, 3).find(t => !SIM.why('hive', t)); t && B.place('hive', t); });
   if (S.cur === 0 && !SIM.count('dock')) { // the opening follows the goals: three hives, a sharper blade, then one complete cell
     O.length = 0; const spot = GEO.within(g, g.hq, 3).find(t => B.cellPlan(t)), pl = spot && B.cellPlan(spot), buy = (k, t) => add(1, SIM.kindCost(k), () => { if (typeof B.place(k, t) === 'object' && k !== 'hive') mark('first ' + k); });
-    if (SIM.count('hive') < 3) { const t = GEO.within(g, g.hq, 2).find(t => !SIM.why('hive', t)); buy('hive', t); } else if (!SIM.hasDrum()) add(1, SIM.toolCost('spinner'), () => B.tool('spinner')); else if (!S.up.blade) add(1, SIM.toolCost('blade'), () => B.tool('blade'));
+    if (SIM.count('hive') < 3) { const t = GEO.within(g, g.hq, 2).find(t => !SIM.why('hive', t)); buy('hive', t); } else if (!SIM.hasDrum()) add(1, SIM.toolCost('spinner'), () => B.tool('spinner')); else if (!S.hx.cellar) add(1, SIM.roomCost('cellar'), () => B.room('cellar')); else if (!S.up.blade) add(1, SIM.toolCost('blade'), () => B.tool('blade'));
     else { const todo = ['grab', 'evader', 'spin', 'dock'].find(k => !SIM.count(k)), arm = q.b.find(b => b.k === 'grab'); if (!arm) { const c = GEO.within(g, g.hq, 3).filter(t => !SIM.why('grab', t)).sort((a, b) => { const f = t => g.nb[t].filter(j => SIM.at(0, j) && SIM.at(0, j).k === 'hive').length * 2 + g.nb[t].filter(j => !SIM.why('dock', j)).length; return f(b) - f(a); })[0]; buy('grab', c); } else { const t = g.nb[arm.t].find(j => !SIM.why(todo, j)); t !== undefined && buy(todo, t); } }
   }
   O.sort((a, b) => a[0] - b[0]); for (const o of O.slice(0, 1)) if (S.cash >= o[1]) o[2]();
