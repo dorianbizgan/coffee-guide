@@ -35,7 +35,9 @@ No build step. Serve this folder and open it:
 
 ## Music
 
-`audio/waltz.mp3` is an original slow waltz for strings, harp, flute, oboe, clarinet, horn and celesta. The notes are written out in `tools/score.py`, which renders the file; edit them there. Instruments come from the MuseScore General SoundFont (MIT, parts CC0 or public domain; S. Christian Collins, Michael Cowgill, Frank Wen, Versilian Studios). All other sounds are made in `js/audio.js` while you play.
+`audio/waltz.mp3` is an original slow waltz for strings, harp, flute, oboe, clarinet, horn and celesta. The notes are written out in `tools/score.py`, which renders the file; edit them there. Instruments come from the MuseScore General SoundFont (MIT, parts CC0 or public domain; S. Christian Collins, Michael Cowgill, Frank Wen, Versilian Studios). All other sounds are made in `js/audio.js` while you play, except the cat.
+
+`audio/cat.wav` holds three recordings from the Scratch 1.4 sound library (Meow, Kitten and Cat; © Massachusetts Institute of Technology, [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)), trimmed, evened out in loudness and joined into one file. That file stays under the same licence.
 
 ## Full screen on iPhone
 

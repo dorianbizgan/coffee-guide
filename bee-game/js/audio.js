@@ -1,4 +1,4 @@
-/* Humdinger: the sounds are synthesised here; the music is one file, audio/waltz.mp3, written out in tools/score.py. */
+/* Humdinger: the sounds are synthesised here, but for two files: the music, audio/waltz.mp3, written out in tools/score.py, and a real cat, audio/cat.wav. */
 const SND = (() => {
   let ac, out, mus, scr, scrG, scrF, whr, whrG, noise, tune = null, tries = 0;
   const PENT = [0, 2, 4, 7, 9];
@@ -13,7 +13,7 @@ const SND = (() => {
     scr = ac.createBufferSource(); scr.buffer = noise; scr.loop = true;
     scrF = ac.createBiquadFilter(); scrF.type = 'bandpass'; scrF.frequency.value = 900; scrF.Q.value = .8;
     scrG = ac.createGain(); scrG.gain.value = 0; scr.connect(scrF).connect(scrG).connect(out); scr.start();
-    whr = ac.createOscillator(); whr.type = 'triangle'; whr.frequency.value = 60; whrG = ac.createGain(); whrG.gain.value = 0; whr.connect(whrG).connect(out); whr.start();
+    whr = ac.createOscillator(); whr.type = 'triangle'; whr.frequency.value = 60; whrG = ac.createGain(); whrG.gain.value = 0; whr.connect(whrG).connect(out); whr.start(); setTimeout(fetchVoice, 1500);
   }
   function tone(f, t, len, vol, type = 'sine', to = out, slide) {
     if (!ac) return; const o = ac.createOscillator(), g = ac.createGain(), t0 = ac.currentTime + t;
@@ -26,6 +26,10 @@ const SND = (() => {
     g.gain.setValueAtTime(vol, ac.currentTime); g.gain.exponentialRampToValueAtTime(.0001, ac.currentTime + len);
     s.connect(b).connect(g).connect(out); s.start(0, Math.random()); s.stop(ac.currentTime + len);
   }
+  /* Biscuit's voice: three recordings in one file, each [start, length] in seconds, played a little higher or lower every time */
+  const SAY = { mew: [.0181, .5907], meow: [.6587, .84], yowl: [1.5486, .4079] }; let voice = null;
+  function fetchVoice() { voice = fetch('audio/cat.wav').then(f => { if (!f.ok) throw 0; return f.arrayBuffer(); }).then(raw => new Promise((ok, no) => { const p = ac.decodeAudioData(raw, ok, no); if (p && p.catch) p.catch(no); })).catch(() => { voice = null; }); }
+  function say(kind, rate, vol, t = 0) { const was = performance.now(); if (!voice) fetchVoice(); voice.then(b => { if (!b || !on() || performance.now() - was > 700) return; const s = ac.createBufferSource(), g = ac.createGain(), [at, len] = SAY[kind]; s.buffer = b; s.playbackRate.value = rate * (.96 + Math.random() * .08); g.gain.value = vol; s.connect(g).connect(out); s.start(ac.currentTime + t, at, len); }); }
   /* each planet plays the waltz a shade slower or faster, so lower or higher; the notes you scrape follow, and stay in tune with it */
   const key = () => Math.pow(2, [0, -2, -1, -3, 1, -2, -4, 0][SIM.S.cur] / 12);
   const LOOP = [.5, 95.589333]; // seconds: where the turn starts in the file, and how long it is
@@ -56,7 +60,7 @@ const SND = (() => {
     puff() { if (on()) hiss(.35, 420, .3, .6); },
     clank() { if (on()) { tone(95, 0, .12, .18, 'square', out, 60); hiss(.06, 3200, .1, 3); } },
     ufo() { if (on()) { const a = note(7), b = note(11); tone(a, 0, .5, .05, 'sine', out, b); tone(b, .42, .45, .05, 'sine', out, a * 1.122); tone(a * 1.122, .8, .9, .05, 'sine', out, b * 1.122); } },
-    meow() { if (on()) { tone(520, 0, .18, .10, 'sawtooth', out, 760); tone(760, .16, .3, .08, 'sawtooth', out, 430); } },
+    cat(act) { if (!on()) return; if (act === 'spin') { say('mew', 1.18, .5); say('mew', 1.08, .4, 1.9); } else if (act === 'bob') say('meow', .96, .4); else if (act === 'roll') say('meow', .88, .55); else if (act === 'stretch') say('yowl', .85, .5, .35); else if (act === 'hop') say('mew', 1.24, .6); else say('mew', 1, .4); },
     bad() { if (on()) { tone(220, 0, .2, .1, 'triangle'); tone(165, .15, .3, .1, 'triangle'); } },
     music() { // called every frame: fetch the waltz once it is wanted, then fade it in and out
       if (!ac) return; const want = SIM.S.set.music && SIM.S.set.sound; if (want && !tune) fetchTune(); if (!tune || !tune.playbackRate) return;

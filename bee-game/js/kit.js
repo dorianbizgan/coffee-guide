@@ -137,30 +137,59 @@ function beeGeo(sp, o = {}) { // faces +z, about 1 unit long
   return b.done();
 }
 const wingGeo = () => { const s = new THREE.Shape(); s.moveTo(0, 0); s.bezierCurveTo(.12, .22, .62, .3, .62, .06); s.bezierCurveTo(.62, -.14, .2, -.1, 0, 0); const g = new THREE.ShapeGeometry(s, 16); g.rotateX(-Math.PI / 2); return g; };
-function catBuild(o = {}) { // Biscuit, asleep, faces +x
-  const b = new Build(), hat = o.hat, c = new THREE.Color('#f0a04a'), d = new THREE.Color('#cf7426'), w = new THREE.Color('#fff3df'), pk = '#f09aa4', dk = '#3a2016', soft = (v, a, e) => { const t = clamp((v - a) / (e - a)); return t * t * (3 - 2 * t); }, mixC = (a, z, k) => a.clone().lerp(z, clamp(k)), ball = (r, col, x, y, z, sx = 1, sy = 1, sz = 1, n = 40, ry = 0, rz = 0) => b.geo(new THREE.SphereGeometry(r, n, Math.round(n * .7)), col, x, y, z, 0, ry, rz, sx, sy, sz);
-  if (hat) { b.sph(.2, '#d9286b', .47, .5, .12, 1, .7, 1); b.sph(.07, '#fff', .45, .66, .12); b.tor(.19, .045, '#fff', .48, .48, .12); return b; }
+function catBuild(o) { // Biscuit in parts, asleep, faces +x
+  const b = new Build(), c = new THREE.Color('#f0a04a'), d = new THREE.Color('#cf7426'), w = new THREE.Color('#fff3df'), pk = '#f09aa4', dk = '#3a2016', soft = (v, a, e) => { const t = clamp((v - a) / (e - a)); return t * t * (3 - 2 * t); }, mixC = (a, z, k) => a.clone().lerp(z, clamp(k)), ball = (r, col, x, y, z, sx = 1, sy = 1, sz = 1, n = 40, ry = 0, rz = 0) => b.geo(new THREE.SphereGeometry(r, n, Math.round(n * .7)), col, x, y, z, 0, ry, rz, sx, sy, sz);
+  if (o === 'hat') { b.sph(.2, '#d9286b', .47, .5, .12, 1, .7, 1); b.sph(.07, '#fff', .45, .66, .12); b.tor(.19, .045, '#fff', .48, .48, .12); return b; }
   // coat: tabby stripes that wrap the back and fade out down the sides, a pale belly
   const coat = (n, s = 0) => q => { const wob = Math.sin(q.z * 9 + s) * .035 + Math.sin(q.y * 13) * .02, k = soft(Math.sin((q.x + wob) * n + s), .35, .7) * soft(q.y, -.05, .13); return mixC(mixC(c, w, soft(-q.y, .16, .36)), d, k); };
-  ball(.42, coat(17), 0, .27, 0, 1.22, .68, .9, 96); ball(.27, coat(17, 1), -.27, .25, .06, 1, .86, 1.12, 64); ball(.2, coat(20, 2), .27, .22, .22, 1.15, .82, .9, 48);
+  if (o === 'body') { ball(.42, coat(17), 0, .27, 0, 1.22, .68, .9, 96); ball(.27, coat(17, 1), -.27, .25, .06, 1, .86, 1.12, 64); ball(.2, coat(20, 2), .27, .22, .22, 1.15, .82, .9, 48); b.geo(new THREE.TorusGeometry(.215, .022, 12, 48), '#d9286b', .335, .29, .115, 0, Math.PI / 2 - .12, .1); return b; }
+  if (o === 'leg') { ball(.085, q => mixC(c, d, soft(Math.sin(q.y * 60), .3, .7)), 0, -.5, 0, 1, 6.4, 1.05, 24); return b; }
+  if (o === 'paw') { ball(.082, q => mixC(c, w, soft(q.x, -.04, .02)), .035, 0, 0, 1.35, .78, .98, 28); for (const k of [-1, 0, 1]) ball(.026, w, .125, -.012, k * .036, 1, .95, .95, 14); return b; }
+  if (o === 'shut') { for (const s of [-1, 1]) b.geo(new THREE.TorusGeometry(.042, .0085, 8, 20, Math.PI * .86), dk, .727, .335, .12 + s * .098, 0, Math.PI / 2 - s * .38, Math.PI + .2); return b; } // closed, happy
+  if (o === 'open') { for (const s of [-1, 1]) { ball(.047, '#a8d060', .695, .342, .12 + s * .098, .72, 1.05, .95, 28, s * -.36); ball(.03, '#1c1024', .72, .343, .12 + s * .104, .42, 1.12, .62, 20, s * -.36); ball(.0095, '#ffffff', .735, .362, .12 + s * .1 - .012, .7, 1, 1, 10); } return b; }
+  if (o === 'tuck') { for (const s of [-1, 1]) { ball(.082, q => mixC(c, w, soft(q.x, -.03, .03)), .6, .075, .14 + s * .1, 1.5, .8, .95, 32); for (const k of [-1, 0, 1]) ball(.026, w, .705, .06, .14 + s * .1 + k * .036, 1, .95, .95, 14); }
+    ball(.085, q => mixC(c, w, soft(q.x, -.02, .04)), .1, .07, .42, 1.5, .75, .9, 32); for (const k of [-1, 0, 1]) ball(.025, w, .212, .06, .42 + k * .034, 1, .95, .95, 14); return b; } // paws under the chin
   // head: round cheeks, pale muzzle, stripes on the brow
   ball(.25, q => { const br = soft(q.y, .08, .15) * soft(Math.cos(q.z * 48), .25, .6) * soft(q.x, -.12, .02), ck = soft(Math.sin(q.y * 46 + 1), .5, .8) * soft(Math.abs(q.z), .17, .21) * soft(.1 - q.y, 0, .06); return mixC(mixC(c, d, Math.max(br, ck)), w, soft(-q.y + q.x * .35, .1, .19)); }, .5, .3, .12, 1, .88, 1.06, 80);
   for (const s of [-1, 1]) {
     ball(.075, w, .7, .235, .12 + s * .055, .85, .72, 1, 28); // muzzle
     const ear = (r, h, col, x, y, z) => { const g = new THREE.CylinderGeometry(.012, r, h, 24, 6); const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const t = (p.getY(i) / h + .5); p.setX(i, p.getX(i) * (.42 + .1 * Math.sin(t * 3))); p.setZ(i, p.getZ(i) * (1 + .22 * Math.sin(t * Math.PI))); } g.computeVertexNormals(); b.geo(g, col, x, y, z, s * .28, s * -.25, -.12); };
     ear(.1, .19, q => mixC(c, d, soft(q.y, .02, .08)), .47, .555, .12 + s * .145); ear(.066, .135, pk, .497, .545, .12 + s * .146);
-    b.geo(new THREE.TorusGeometry(.042, .0085, 8, 20, Math.PI * .86), dk, .727, .335, .12 + s * .098, 0, Math.PI / 2 - s * .38, Math.PI + .2); // a closed, happy eye
+
     for (let i = 0; i < 3; i++) { const a = (i - 1) * .2; b.geo(new THREE.CylinderGeometry(.0022, .004, .21, 5), '#fffaf0', .74, .238 + (i - 1) * .017, .12 + s * .175, s * (Math.PI / 2 - a), 0, s * -.12); }
     b.geo(new THREE.TorusGeometry(.024, .0055, 6, 14, Math.PI * .9), dk, .765, .226, .12 + s * .022, 0, Math.PI / 2, Math.PI + .1); // mouth
   }
   ball(.024, '#e0657a', .772, .262, .12, .8, .8, 1.25, 18);
-  // front paws, tucked under the chin
-  for (const s of [-1, 1]) { ball(.082, q => mixC(c, w, soft(q.x, -.03, .03)), .6, .075, .14 + s * .1, 1.5, .8, .95, 32); for (const k of [-1, 0, 1]) ball(.026, w, .705, .06, .14 + s * .1 + k * .036, 1, .95, .95, 14); }
-  ball(.085, q => mixC(c, w, soft(q.x, -.02, .04)), .1, .07, .42, 1.5, .75, .9, 32); for (const k of [-1, 0, 1]) ball(.025, w, .212, .06, .42 + k * .034, 1, .95, .95, 14);
-  // tail: one long curl round the side, ringed, with a pale tip
-  { const cv = new THREE.CatmullRomCurve3([V3(-.42, .16, -.1), V3(-.56, .11, .1), V3(-.5, .09, .34), V3(-.26, .085, .5), V3(-.02, .085, .53), V3(.16, .1, .5)]), n = 72, m = 20, g = new THREE.TubeGeometry(cv, n, .074, m), P = g.attributes.position, ct = V3(), v = V3(); for (let i = 0; i <= n; i++) { cv.getPointAt(i / n, ct); const k = i / n > .93 ? Math.sqrt(Math.max(0, 1 - Math.pow((i / n - .93) / .07, 2))) : .86 + .16 * Math.sin(i / n * 2.6); for (let j = 0; j <= m; j++) { const q = i * (m + 1) + j; v.fromBufferAttribute(P, q).sub(ct).multiplyScalar(k).add(ct); P.setXYZ(q, v.x, v.y, v.z); } } g.computeVertexNormals(); const pts = Array.from({ length: 41 }, (_, i) => cv.getPointAt(i / 40)); b.geo(g, q => { let bi = 0, bd = 9; pts.forEach((p, i) => { const D = p.distanceToSquared(q); if (D < bd) { bd = D; bi = i; } }); const t = bi / 40; return t > .84 ? mixC(c, w, (t - .84) / .06) : mixC(c, d, soft(Math.sin(t * 46), .25, .7)); }); }
-  b.geo(new THREE.TorusGeometry(.215, .022, 12, 48), '#d9286b', .335, .29, .115, 0, Math.PI / 2 - .12, .1); // collar
   return b;
+}
+/* Biscuit with joints. Asleep in a loaf until someone pets the cat, then one of five tricks: [seconds, what to do at u from 0 to 1, t seconds in] */
+const CAT_ACTS = {
+  spin: [2.7, (p, u, t, k) => { p.up = pulse(u, .1, .86); const r = smooth(.1, .72, u); p.yaw = k * r * 4 * Math.PI; p.run = pulse(u, .1, .72) * .55; p.look = k * .75 * pulse(u, .08, .72); p.tail = p.up; p.sway = 7; p.lift = .3 * arc(u, .74, .88); p.awake = 1; }],
+  bob: [2.6, (p, u, t) => { const e = pulse(u, .12, .9), b = t * 2.1 * 2 * Math.PI; p.nod = -.42 * e * (.5 - .5 * Math.cos(b)) + .2 * e; p.neck = .13 * e * (.5 + .5 * Math.cos(b)); p.tilt = .24 * e * Math.sin(b / 2); p.lift = .03 * e * (.5 + .5 * Math.cos(b)); p.tail = .22 * e; p.sway = 5 * e; }],
+  roll: [2.9, (p, u, t, k) => { const a = smooth(.04, .3, u), b = smooth(.72, .98, u), e = a - b; p.roll = k * Math.PI * (a + b); p.up = .55 * e; p.run = .5 * e; p.lift = .1 * Math.sin(Math.PI * a) * (1 - b) + .02 * e + .1 * Math.sin(Math.PI * b); p.nod = .3 * e; p.look = .35 * e * Math.sin(t * 6); p.wig = .16 * e * Math.sin(t * 7); p.tail = .3 * e; p.sway = 6; p.awake = e > .3 ? 1 : 0; }],
+  stretch: [3, (p, u, t) => { const f = pulse(u, .16, .56, .12), b = pulse(u, .6, .9, .1); p.up = Math.max(.8 * f, .7 * b); p.pitch = -.34 * f + .16 * b; p.nod = .5 * f - .1 * b; p.reach = f; p.tail = Math.max(f, b * .8); p.sway = 3; p.awake = b > .5 ? 1 : 0; }],
+  hop: [1.6, (p, u, t, k) => { p.up = pulse(u, .08, .84, .08); p.lift = .52 * arc(u, .1, .46) - .05 * arc(u, 0, .1); p.pitch = .3 * arc(u, .1, .3) - .22 * arc(u, .3, .46); p.look = .5 * k * Math.sin(t * 26) * pulse(u, .52, .76, .06); p.tail = pulse(u, .06, .84, .1); p.puff = pulse(u, .08, .6, .06); p.sway = 9; p.awake = 1; }],
+};
+const smooth = (a, b, u) => { const t = clamp((u - a) / (b - a)); return t * t * (3 - 2 * t); }, pulse = (u, a, b, e = .1) => smooth(a - e, a + .02, u) * (1 - smooth(b, b + e, u)), arc = (u, a, b) => u <= a || u >= b ? 0 : Math.sin(Math.PI * (u - a) / (b - a));
+function catRig() {
+  const g = new THREE.Group(), rig = new THREE.Group(), all = new THREE.Group(), N = V3(.36, .26, .12), C = V3(0, .27, 0); rig.rotation.order = 'YZX'; all.position.copy(C).negate(); rig.position.copy(C); rig.add(all); g.add(rig);
+  const add = (part, to = all) => { const m = catBuild(part).mesh(); to.add(m); return m; }; add('body'); const tuck = add('tuck'), neck = new THREE.Group(), head = new THREE.Group(); neck.position.copy(N); neck.rotation.order = 'YZX'; head.position.copy(N).negate(); neck.add(head); all.add(neck); add('head', head); const shut = add('shut', head), open = add('open', head); g.hat = add('hat', head); g.head = head;
+  const legG = catBuild('leg').done(), pawG = catBuild('paw').done(), legs = [[.27, .17], [.27, -.13], [-.27, .16], [-.27, -.16]].map(([x, z], i) => { const h = new THREE.Group(), l = new THREE.Mesh(legG, MAT.std), p = new THREE.Mesh(pawG, MAT.std); l.castShadow = p.castShadow = l.receiveShadow = true; h.position.set(x, .22, z); h.add(l, p); all.add(h); return { h, l, p, x, i }; });
+  // tail: a tube whose bones are six points, between curled round the side and up in the air
+  const REST = [[-.42, .16, -.1], [-.56, .11, .1], [-.5, .09, .34], [-.26, .085, .5], [-.02, .085, .53], [.16, .1, .5]], UP = [[-.42, .3, 0], [-.58, .34, 0], [-.7, .5, 0], [-.73, .72, 0], [-.66, .9, 0], [-.53, .95, 0]], pts = REST.map(p => V3(...p)), cv = new THREE.CatmullRomCurve3(pts), n = 60, m = 16, tg = new THREE.TubeGeometry(cv, n, .074, m), P = tg.attributes.position, Q = tg.attributes.normal; { const c = new THREE.Color('#f0a04a'), d = new THREE.Color('#cf7426'), w = new THREE.Color('#fff3df'), col = []; for (let i = 0; i <= n; i++) { const t = i / n, k = clamp((Math.sin(t * 46) - .25) / .45), q = t > .84 ? c.clone().lerp(w, clamp((t - .84) / .06)) : c.clone().lerp(d, k * k * (3 - 2 * k)); for (let j = 0; j <= m; j++) col.push(q.r, q.g, q.b); } tg.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); }
+  const tail = new THREE.Mesh(tg, MAT.std); tail.castShadow = tail.receiveShadow = true; tail.frustumCulled = false; all.add(tail);
+  function bend(k, sway, puff) { pts.forEach((p, i) => { const a = REST[i], b = UP[i], f = i / 5; p.set(a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k + (1 - k) * k * f * .3, a[2] + (b[2] - a[2]) * k + sway * f * f * .26); }); const o = V3(), T = V3(), R = V3(0, 0, 1), B = V3(), v = V3(); for (let i = 0; i <= n; i++) { const t = i / n; cv.getPoint(t, o); cv.getTangent(t, T); R.addScaledVector(T, -R.dot(T)).normalize(); B.crossVectors(T, R); const r = .074 * (t > .93 ? Math.sqrt(Math.max(0, 1 - ((t - .93) / .07) ** 2)) : .86 + .16 * Math.sin(t * 2.6)) * (1 + puff * .9 * Math.sin(Math.PI * Math.min(1, t * 1.05))); for (let j = 0; j <= m; j++) { const a = j / m * TAU, q = i * (m + 1) + j; v.copy(R).multiplyScalar(Math.cos(a)).addScaledVector(B, Math.sin(a)); Q.setXYZ(q, v.x, v.y, v.z); P.setXYZ(q, o.x + v.x * r, o.y + v.y * r, o.z + v.z * r); } } P.needsUpdate = Q.needsUpdate = true; }
+  let act = null, t = 0, k = 1, last = '', left = true;
+  function pose(p) {
+    rig.position.y = C.y + .24 * p.up + p.lift; rig.rotation.set(p.roll + p.wig, p.yaw, p.pitch); neck.rotation.set(p.tilt, p.look, p.nod); neck.position.y = N.y + p.neck; tuck.visible = p.up < .12; shut.visible = !p.awake; open.visible = !!p.awake;
+    for (const o of legs) { o.h.visible = p.up >= .12; const len = Math.max(.08, .17 + .24 * p.up + o.x * Math.sin(p.pitch)); o.h.rotation.z = p.run * Math.sin(t * 17 + (o.i === 0 || o.i === 3 ? 0 : Math.PI)) + (o.x > 0 ? p.reach * .95 : 0); o.l.scale.set(1, len, 1); o.p.position.y = -len; }
+    bend(p.tail, p.sway ? Math.sin(t * p.sway) * p.tail : 0, p.puff);
+  }
+  const still = () => ({ up: 0, lift: 0, yaw: 0, roll: 0, pitch: 0, wig: 0, nod: 0, neck: 0, look: 0, tilt: 0, run: 0, reach: 0, tail: 0, sway: 0, puff: 0, awake: 0 });
+  g.pet = () => { if (act && t < CAT_ACTS[act][0] * .8) return null; const all = Object.keys(CAT_ACTS).filter(a => a !== last && (!REDUCED || a === 'bob')); act = last = all[Math.floor(Math.random() * all.length)] || 'bob'; t = 0; k = Math.random() < .5 ? 1 : -1; return act; };
+  g.play = (a, at, side = 1) => { act = last = a; t = at; k = side; }; // for a picture of one moment
+  g.live = dt => { if (!act) { if (left) { pose(still()); left = false; } return; } t += dt; left = true; const [len, f] = CAT_ACTS[act], p = still(); if (t >= len) { act = null; return; } f(p, t / len, t, k); pose(p); };
+  Object.defineProperty(g, 'act', { get: () => act }); return g;
 }
 function bearBuild(space) { // a bear market: suit, tie, briefcase
   const b = new Build(), f = '#7a4a2b', l = '#c99a6a', s = '#33405e';
