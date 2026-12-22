@@ -26,14 +26,14 @@ const POST = (() => {
   function free() { [main, half, half2, ...blooms.flat()].forEach(x => { if (x) { if (x.depthTexture) x.depthTexture.dispose(); x.dispose(); } }); main = null; blooms = []; }
   function size() { const s = R.getDrawingBufferSize(new THREE.Vector2()); if (main && s.x === W && s.y === H) return; free(); W = s.x; H = s.y; main = rt(W, H, { samples: 4, depthBuffer: true }); main.depthTexture = new THREE.DepthTexture(W, H); half = rt(W / 2, H / 2); half2 = rt(W / 2, H / 2); blooms = [4, 8, 16].map(k => [rt(W / k, H / k), rt(W / k, H / k)]); }
   function pass(m, to) { quad.material = m; R.setRenderTarget(to); R.render(qs, qc); }
-  function render(scene, cam, rad) {
+  function render(scene, cam, rad, ao = .9) {
     const labels = () => { cam.layers.set(1); const bg = scene.background, sh = R.shadowMap.autoUpdate, ac = R.autoClear; scene.background = null; R.autoClear = false; R.shadowMap.autoUpdate = false; R.render(scene, cam); scene.background = bg; R.autoClear = ac; R.shadowMap.autoUpdate = sh; cam.layers.set(0); };
     if (!level || !ok) { MAT.glow.color.setScalar(1); R.setRenderTarget(null); R.render(scene, cam); return labels(); }
     size(); MAT.glow.color.setScalar(1.55); R.setRenderTarget(main); R.render(scene, cam); const ac = R.autoClear; R.autoClear = false;
     if (level > 1) { for (const m of [M.ao, M.blur]) { const u = m.uniforms; u.d.value = main.depthTexture; u.px.value.set(2 / W, 2 / H); u.ip.value.copy(cam.projectionMatrixInverse); u.near.value = cam.near; u.far.value = cam.far; } M.ao.uniforms.rad.value = rad; M.ao.uniforms.sc.value = cam.projectionMatrix.elements[5] * .5; pass(M.ao, half); M.blur.uniforms.t.value = half.texture; pass(M.blur, half2); }
     M.bright.uniforms.t.value = main.texture; M.bright.uniforms.px.value.set(1 / W, 1 / H); pass(M.bright, blooms[0][0]);
     blooms.forEach(([a, b], i) => { const u = M.gauss.uniforms; if (i) { u.t.value = blooms[i - 1][0].texture; u.px.value.set(0, 0); pass(M.gauss, a); } u.t.value = a.texture; u.px.value.set(1 / a.width, 0); pass(M.gauss, b); u.t.value = b.texture; u.px.value.set(0, 1 / a.height); pass(M.gauss, a); });
-    const u = M.out.uniforms; u.t.value = main.texture; u.a.value = half2.texture; u.useA.value = level > 1 ? .9 : 0; u.b0.value = blooms[0][0].texture; u.b1.value = blooms[1][0].texture; u.b2.value = blooms[2][0].texture; u.asp.value = W / H; pass(M.out, null); R.autoClear = ac; labels();
+    const u = M.out.uniforms; u.t.value = main.texture; u.a.value = half2.texture; u.useA.value = level > 1 ? ao : 0; u.b0.value = blooms[0][0].texture; u.b1.value = blooms[1][0].texture; u.b2.value = blooms[2][0].texture; u.asp.value = W / H; pass(M.out, null); R.autoClear = ac; labels();
   }
   return { init(r) { R = r; const gl = r.getContext(); ok = !!(r.capabilities.isWebGL2 && gl.getExtension('EXT_color_buffer_float')); }, render, get level() { return level; }, set level(n) { level = n; if (!n && main) free(); } };
 })();

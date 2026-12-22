@@ -23,12 +23,14 @@
   /* sharpest first; if frames come slowly, give up one thing at a time */
   let slowN = 0, q = 0, full = 1; const STEPS = [() => { px = full; POST.level = 2; VIEW.setQuality(1); R.shadowMap.enabled = true; }, () => { px = Math.min(full, 1.75); }, () => { POST.level = 1; }, () => { px = Math.min(full, 1.35); }, () => { VIEW.setQuality(0); }, () => { POST.level = 0; px = 1; }, () => { px = .8; }];
   function fullRes() { const d = window.devicePixelRatio || 1, a = Math.max(1, app.clientWidth * app.clientHeight); return Math.min(d, 3, Math.max(1, Math.sqrt((matchMedia('(pointer:coarse)').matches ? 3.2e6 : 6.5e6) / a))); }
-  function pace(dt) { if (document.hidden || T < 3 || SIM.S.set.best) return; if (dt > .028) slowN += dt > .09 ? 6 : 1; else slowN = Math.max(0, slowN - 1.5); if (slowN > 45 && q < STEPS.length - 1) { slowN = 0; STEPS[++q](); size(); } }
+  function pace(dt) { if (document.hidden || T < 3 || SIM.S.set.best) return; if (winNow > 0) { winNow--; return; } if (dt > .028) slowN += dt > .09 ? 6 : 1; else slowN = Math.max(0, slowN - 1.5); if (slowN > 45 && q < STEPS.length - 1) { slowN = 0; STEPS[++q](); size(); } }
   UI.onBest = () => { q = 0; slowN = 0; full = fullRes(); STEPS[0](); size(); };
+  /* the window indoors looks out on the real farm, a few pictures a second: bees, pipes and arms carry on out there */
+  let winT = 0, winGap = .05, winNow = 0; function outlook(room, dt) { VIEW.indoors = true; if (REDUCED || !room.window || q > 4) return; winGap = clamp(winGap * (dt > .03 ? 1.06 : .995), .05, .6); /* on a slow phone, fewer pictures rather than a slower game */ winT += dt; if (winT < winGap) return; VIEW.update(Math.min(winT, .15), T); VIEW.peek(R, 620, 512); winT = 0; winNow = 2; }
   function loop(now) {
     requestAnimationFrame(loop); const raw = (now - last) / 1000, dt = Math.min(.1, raw); last = now; if (document.hidden || dt <= 0) return; T += dt; pace(raw);
     if (started) { if (raw > 5) SIM.away(raw); for (let left = dt; left > 0; left -= .05) SIM.tick(Math.min(.05, left)); UI.update(dt); saveT += dt; cloudT += dt; if (saveT > 8) { saveT = 0; save(); } if (cloudT > 60) push(); if (UI.mode === 'land' && VIEW.dist < 40) { idle += dt; if (idle > 45) SIM.badge('s_hum'); } } 
-    keys(dt); if (UI.mode === 'house') { HOUSE.update(dt, T); POST.render(HOUSE.scene, HOUSE.cam, .3); } else if (UI.mode === 'inside') { INSIDE.update(dt, T); POST.render(INSIDE.scene, INSIDE.cam, .3); } else { VIEW.update(dt, T); POST.render(VIEW.scene, VIEW.cam, VIEW.aoRadius); } SND.music();
+    keys(dt); if (UI.mode === 'house') { HOUSE.update(dt, T); outlook(HOUSE, dt); POST.render(HOUSE.scene, HOUSE.cam, .3, .7); } else if (UI.mode === 'inside') { INSIDE.update(dt, T); outlook(INSIDE, dt); POST.render(INSIDE.scene, INSIDE.cam, .3); } else { VIEW.indoors = false; VIEW.update(dt, T); POST.render(VIEW.scene, VIEW.cam, VIEW.aoRadius, .5); } SND.music();
   }
 
   /* ---- mouse and touch ---- */

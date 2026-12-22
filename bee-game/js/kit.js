@@ -66,6 +66,13 @@ function rboxGeo(w, h, d, r, S = 3) { // a box with a soft bevel, S strips acros
 }
 const shade = (hex, k) => { const c = new THREE.Color(hex); k < 0 ? c.lerp(new THREE.Color('#1a0f22'), -k) : c.lerp(new THREE.Color('#ffffff'), k); return '#' + c.getHexString(); };
 
+/* soft shadow edges: a wide, smooth filter in place of the stock one, which shows stair steps up close */
+{ const C = THREE.ShaderChunk, k = 'shadowmap_pars_fragment', a = '#elif defined( SHADOWMAP_TYPE_PCF_SOFT )', i = C[k].indexOf(a), j = C[k].indexOf('#elif defined( SHADOWMAP_TYPE_VSM )', i);
+  if (i > 0 && j > i) C[k] = C[k].slice(0, i + a.length) + `
+      vec2 tx = vec2(1.) / shadowMapSize, uv = shadowCoord.xy * shadowMapSize, c = floor(uv) + .5, f = uv - c; float sw = 0.; shadow = 0.;
+      for (int i = -2; i <= 2; i++) for (int j = -2; j <= 2; j++) { vec2 o = vec2(float(i), float(j)), d = max(vec2(0.), 1. - abs(o - f) / 2.5); float w = d.x * d.y; shadow += w * texture2DCompare(shadowMap, (c + o) * tx, shadowCoord.z); sw += w; }
+      shadow /= sw;
+    ` + C[k].slice(j); }
 const MAT = {};
 function initKit(renderer) {
   // a tiny studio for reflections: warm floor, soft boxes
@@ -129,12 +136,28 @@ function beeGeo(sp, o = {}) { // faces +z, about 1 unit long
 }
 const wingGeo = () => { const s = new THREE.Shape(); s.moveTo(0, 0); s.bezierCurveTo(.12, .22, .62, .3, .62, .06); s.bezierCurveTo(.62, -.14, .2, -.1, 0, 0); const g = new THREE.ShapeGeometry(s, 16); g.rotateX(-Math.PI / 2); return g; };
 function catBuild(o = {}) { // Biscuit, asleep, faces +x
-  const b = new Build(), c = '#f0a04a', d = '#c96f24', w = '#fff3df';
-  b.sph(.42, (r) => Math.sin(r.x * 16) > .55 && r.y > 0 ? d : c, 0, .27, 0, 1.25, .68, .9, 16); b.sph(.25, c, .5, .3, .12, 1, .88, 1, 14); b.sph(.12, w, .66, .22, .15, .8, .7, 1, 8);
-  for (const s of [-1, 1]) { b.cone(.085, .17, 4, d, .47, .54, .12 + s * .14, 0, .8, -s * 0); b.box(.02, .012, .09, '#3a2016', .715, .33, .13 + s * .11, 0, 0, 0); }
-  b.sph(.025, '#e06a78', .775, .27, .14, 1, 1, 1, 6);
-  b.tor(.36, .075, c, -.08, .1, .1, Math.PI / 2, 0, .3, 16, 3.4); b.sph(.085, w, .28, .1, .30);
-  if (o.hat) { b.sph(.2, '#d9286b', .47, .47, .12, 1, .7, 1); b.sph(.07, '#fff', .45, .63, .12); b.tor(.19, .045, '#fff', .48, .45, .12); }
+  const b = new Build(), hat = o.hat, c = new THREE.Color('#f0a04a'), d = new THREE.Color('#cf7426'), w = new THREE.Color('#fff3df'), pk = '#f09aa4', dk = '#3a2016', soft = (v, a, e) => { const t = clamp((v - a) / (e - a)); return t * t * (3 - 2 * t); }, mixC = (a, z, k) => a.clone().lerp(z, clamp(k)), ball = (r, col, x, y, z, sx = 1, sy = 1, sz = 1, n = 40, ry = 0, rz = 0) => b.geo(new THREE.SphereGeometry(r, n, Math.round(n * .7)), col, x, y, z, 0, ry, rz, sx, sy, sz);
+  if (hat) { b.sph(.2, '#d9286b', .47, .5, .12, 1, .7, 1); b.sph(.07, '#fff', .45, .66, .12); b.tor(.19, .045, '#fff', .48, .48, .12); return b; }
+  // coat: tabby stripes that wrap the back and fade out down the sides, a pale belly
+  const coat = (n, s = 0) => q => { const wob = Math.sin(q.z * 9 + s) * .035 + Math.sin(q.y * 13) * .02, k = soft(Math.sin((q.x + wob) * n + s), .35, .7) * soft(q.y, -.05, .13); return mixC(mixC(c, w, soft(-q.y, .16, .36)), d, k); };
+  ball(.42, coat(17), 0, .27, 0, 1.22, .68, .9, 96); ball(.27, coat(17, 1), -.27, .25, .06, 1, .86, 1.12, 64); ball(.2, coat(20, 2), .27, .22, .22, 1.15, .82, .9, 48);
+  // head: round cheeks, pale muzzle, stripes on the brow
+  ball(.25, q => { const br = soft(q.y, .08, .15) * soft(Math.cos(q.z * 48), .25, .6) * soft(q.x, -.12, .02), ck = soft(Math.sin(q.y * 46 + 1), .5, .8) * soft(Math.abs(q.z), .17, .21) * soft(.1 - q.y, 0, .06); return mixC(mixC(c, d, Math.max(br, ck)), w, soft(-q.y + q.x * .35, .1, .19)); }, .5, .3, .12, 1, .88, 1.06, 80);
+  for (const s of [-1, 1]) {
+    ball(.075, w, .7, .235, .12 + s * .055, .85, .72, 1, 28); // muzzle
+    const ear = (r, h, col, x, y, z) => { const g = new THREE.CylinderGeometry(.012, r, h, 24, 6); const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const t = (p.getY(i) / h + .5); p.setX(i, p.getX(i) * (.42 + .1 * Math.sin(t * 3))); p.setZ(i, p.getZ(i) * (1 + .22 * Math.sin(t * Math.PI))); } g.computeVertexNormals(); b.geo(g, col, x, y, z, s * .28, s * -.25, -.12); };
+    ear(.1, .19, q => mixC(c, d, soft(q.y, .02, .08)), .47, .555, .12 + s * .145); ear(.066, .135, pk, .497, .545, .12 + s * .146);
+    b.geo(new THREE.TorusGeometry(.042, .0085, 8, 20, Math.PI * .86), dk, .727, .335, .12 + s * .098, 0, Math.PI / 2 - s * .38, Math.PI + .2); // a closed, happy eye
+    for (let i = 0; i < 3; i++) { const a = (i - 1) * .2; b.geo(new THREE.CylinderGeometry(.0022, .004, .21, 5), '#fffaf0', .74, .238 + (i - 1) * .017, .12 + s * .175, s * (Math.PI / 2 - a), 0, s * -.12); }
+    b.geo(new THREE.TorusGeometry(.024, .0055, 6, 14, Math.PI * .9), dk, .765, .226, .12 + s * .022, 0, Math.PI / 2, Math.PI + .1); // mouth
+  }
+  ball(.024, '#e0657a', .772, .262, .12, .8, .8, 1.25, 18);
+  // front paws, tucked under the chin
+  for (const s of [-1, 1]) { ball(.082, q => mixC(c, w, soft(q.x, -.03, .03)), .6, .075, .14 + s * .1, 1.5, .8, .95, 32); for (const k of [-1, 0, 1]) ball(.026, w, .705, .06, .14 + s * .1 + k * .036, 1, .95, .95, 14); }
+  ball(.085, q => mixC(c, w, soft(q.x, -.02, .04)), .1, .07, .42, 1.5, .75, .9, 32); for (const k of [-1, 0, 1]) ball(.025, w, .212, .06, .42 + k * .034, 1, .95, .95, 14);
+  // tail: one long curl round the side, ringed, with a pale tip
+  { const cv = new THREE.CatmullRomCurve3([V3(-.42, .16, -.1), V3(-.56, .11, .1), V3(-.5, .09, .34), V3(-.26, .085, .5), V3(-.02, .085, .53), V3(.16, .1, .5)]), n = 72, m = 20, g = new THREE.TubeGeometry(cv, n, .074, m), P = g.attributes.position, ct = V3(), v = V3(); for (let i = 0; i <= n; i++) { cv.getPointAt(i / n, ct); const k = i / n > .93 ? Math.sqrt(Math.max(0, 1 - Math.pow((i / n - .93) / .07, 2))) : .86 + .16 * Math.sin(i / n * 2.6); for (let j = 0; j <= m; j++) { const q = i * (m + 1) + j; v.fromBufferAttribute(P, q).sub(ct).multiplyScalar(k).add(ct); P.setXYZ(q, v.x, v.y, v.z); } } g.computeVertexNormals(); const pts = Array.from({ length: 41 }, (_, i) => cv.getPointAt(i / 40)); b.geo(g, q => { let bi = 0, bd = 9; pts.forEach((p, i) => { const D = p.distanceToSquared(q); if (D < bd) { bd = D; bi = i; } }); const t = bi / 40; return t > .84 ? mixC(c, w, (t - .84) / .06) : mixC(c, d, soft(Math.sin(t * 46), .25, .7)); }); }
+  b.geo(new THREE.TorusGeometry(.215, .022, 12, 48), '#d9286b', .335, .29, .115, 0, Math.PI / 2 - .12, .1); // collar
   return b;
 }
 function bearBuild(space) { // a bear market: suit, tie, briefcase
