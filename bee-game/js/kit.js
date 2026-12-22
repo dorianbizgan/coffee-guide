@@ -69,8 +69,10 @@ const shade = (hex, k) => { const c = new THREE.Color(hex); k < 0 ? c.lerp(new T
 /* soft shadow edges: a wide, smooth filter in place of the stock one, which shows stair steps up close */
 { const C = THREE.ShaderChunk, k = 'shadowmap_pars_fragment', a = '#elif defined( SHADOWMAP_TYPE_PCF_SOFT )', i = C[k].indexOf(a), j = C[k].indexOf('#elif defined( SHADOWMAP_TYPE_VSM )', i);
   if (i > 0 && j > i) C[k] = C[k].slice(0, i + a.length) + `
-      vec2 tx = vec2(1.) / shadowMapSize, uv = shadowCoord.xy * shadowMapSize, c = floor(uv) + .5, f = uv - c; float sw = 0.; shadow = 0.;
-      for (int i = -2; i <= 2; i++) for (int j = -2; j <= 2; j++) { vec2 o = vec2(float(i), float(j)), d = max(vec2(0.), 1. - abs(o - f) / 2.5); float w = d.x * d.y; shadow += w * texture2DCompare(shadowMap, (c + o) * tx, shadowCoord.z); sw += w; }
+      vec2 tx = vec2(1.) / shadowMapSize, uv = shadowCoord.xy * shadowMapSize, c = floor(uv) + .5, f = uv - c; float sw = 0., hits = 0.; shadow = 0.;
+      for (int half_ = 0; half_ < 2; half_++) { // a chequerboard first; if every square agrees there is no edge here, and the other half is not needed
+        for (int i = -2; i <= 2; i++) for (int j = -2; j <= 2; j++) { int k = i + j; if ((k - (k / 2) * 2 == 0) != (half_ == 0)) continue; vec2 o = vec2(float(i), float(j)), d = max(vec2(0.), 1. - abs(o - f) / 2.5); float w = d.x * d.y, h = texture2DCompare(shadowMap, (c + o) * tx, shadowCoord.z); hits += h; shadow += w * h; sw += w; }
+        if (half_ == 0 && (hits < .5 || hits > 12.5)) break; }
       shadow /= sw;
     ` + C[k].slice(j); }
 const MAT = {};
