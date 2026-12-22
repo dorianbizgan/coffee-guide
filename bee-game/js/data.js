@@ -12,7 +12,7 @@ DATA.biomes = {
   desert:  { name: 'Desert', honey: 'Cactus honey', fill: .6, value: 1.5, speed: 1.2, g: [['#ecc77e', '#cf9750']], deco: 'cactus', sun: 2, pro: 'Honey +50%, machines +20%, solar ×2', con: 'hives −40%' },
   swamp:   { name: 'Swamp', honey: 'Tupelo honey', fill: 1.6, value: .75, g: [['#6f8f5a', '#5a5340'], ['#5f8450', '#5a5340'], ['#8a8448', '#5a5340'], ['#c4cfc4', '#6a6354']], deco: 'reed', pro: 'Hives +60%', con: 'honey −25%' },
   rock:    { name: 'Mountain', honey: '', nohive: 1, range: 1, value: 1, g: [['#a59fae', '#7f788a']], deco: 'rock', pro: 'Arms reach +1', con: 'no hives' },
-  ocean:   { name: 'Offshore', honey: 'Seaweed honey', nohive: 1, water: 1, speed: 1, sell: 1.5, g: [['#3d9fd6', '#2a7fb8']], deco: '', pro: 'Docks earn +50%. Tax reasons', con: 'needs Offshore accounts, no hives' },
+  ocean:   { name: 'Offshore', honey: 'Seaweed honey', water: 1, fill: .9, value: 1.7, speed: 1, sell: 1.5, g: [['#3d9fd6', '#2a7fb8']], deco: '', pro: 'Honey +70%, docks earn +50%', con: 'needs Offshore accounts' },
   dust:    { name: 'Moon dust', honey: 'Lunar honey', fill: .9, value: 1, range: 1, g: [['#d3d0da', '#a7a3b2']], deco: 'moonrock', sun: 1.5, pro: 'Arms reach +1, solar ×1.5', con: 'hives −10%' },
   mare:    { ice: 2, name: 'Sea of Liquidity', honey: 'Basalt honey', fill: .7, value: 1.6, speed: 1.3, g: [['#8f8ca0', '#6f6c82']], deco: 'moonrock', pro: 'Honey +60%, machines +30%, ice ×2', con: 'hives −30%' },
   cheese:  { name: 'Cheese flats', honey: 'Truffle honey', fill: 1.4, value: 1.5, g: [['#ffd766', '#e0a83a']], deco: 'cheese', pro: 'Hives +40%, honey +50%', con: 'raises questions' },
@@ -75,20 +75,36 @@ DATA.blades = [
 /* size = how many hexagons it stands on: 1, 2 side by side, 3 in a clump or 7 in a flower */
 DATA.kinds = {
   hq:     { name: 'The Honey House', size: 3, icon: 'hq', cat: 'hq', desc: 'Your workbench, and the crew’s.', base: 0, g: 1 },
-  hive:   { name: 'Hive', icon: 'hive', cat: 'bees', base: 12, g: 1.13, plots: 0, desc: 'Fills frames with honey.' },
-  grab:   { name: 'The Visible Hand', icon: 'grab', cat: 'arms', base: 30, g: 1.11, plots: 0, range: 1, secs: 2.4, carry: 1, moves: 1, desc: 'Carries things between its neighbours, so you can stop walking.' },
-  evader: { name: 'The Wax Evader', icon: 'evader', cat: 'machines', base: 50, g: 1.12, plots: 0, secs: 6, makes: ['frame', 'comb'], desc: 'Scrapes frames for you. Your own clean work still pays more.' },
-  spin:   { name: 'The Spin Doctor', icon: 'spin', cat: 'machines', base: 65, g: 1.12, plots: 0, secs: 4, makes: ['comb', 'jar'], desc: 'Spins combs into jars for you. Always a good story.' },
-  dock:   { name: 'Sales Dock', icon: 'dock', cat: 'machines', base: 80, g: 1.12, plots: 0, secs: 3, makes: ['jar', 'cash'], desc: 'Sells jars the moment they arrive.' },
-  line:   { name: 'Beeline', icon: 'line', cat: 'arms', base: 30, g: 1.06, plots: 1, desc: 'Carries from one building to another, up to 6 tiles. Never walks, never gets stung.' },
-  smoke:  { name: 'Smooth Operator', icon: 'smoke', cat: 'service', base: 700, g: 1.22, plots: 2, range: 2, secs: 3, desc: 'Smokes the hives in reach for you. Calm hives are 30% faster.' },
-  push:   { name: 'Pollen Pusher', icon: 'push', cat: 'service', base: 1500, g: 1.24, plots: 3, range: 2, secs: 3, desc: 'Dusts hives in reach: 60% faster.' },
-  long:   { name: 'Long Arm of the Lawn', icon: 'long', cat: 'arms', base: 1800, g: 1.18, plots: 4, range: 3, secs: 3.4, carry: 3, moves: 1, desc: 'One arm for a whole neighbourhood. Reaches 3 tiles, carries 3.' },
-  sign:   { name: 'Buzz Marketing', size: 2, icon: 'sign', cat: 'service', base: 6000, g: 1.6, plots: 6, desc: 'Every sale everywhere +5%.' },
-  drone:  { name: 'Drone Capitalism', size: 3, icon: 'drone', cat: 'arms', base: 9000, g: 1.22, plots: 8, range: 8, secs: 5, carry: 6, moves: 1, fly: 1, desc: 'Flies frames home, and anything else where it is needed, within 8 tiles. Stops to charge. Arms never do.' },
-  heat:   { name: 'Climate Denier', icon: 'heat', cat: 'service', base: 16000, g: 1.3, plots: 10, range: 2, desc: 'Hives in reach ignore winter and bad ground.' },
-  solar:  { name: 'Sunny Disposition', size: 2, icon: 'solar', cat: 'service', base: 420, g: 1.2, plots: 2, range: 2, desc: 'Solar panels. Machines and arms in reach +25%.' },
-  lab:    { name: 'The Nectar Institute', size: 3, icon: 'lab', cat: 'service', base: 1100, g: 1.55, plots: 4, secs: 12, desc: 'Bee scientists. They make science, science makes formulas.' },
+  hive:   { name: 'Hive', icon: 'hive', cat: 'bees', base: 12, g: 1.13, desc: 'Fills frames with honey.' },
+  grab:   { name: 'The Visible Hand', icon: 'grab', cat: 'arms', base: 30, g: 1.11, range: 1, secs: 2.4, carry: 1, moves: 1, desc: 'Carries things between its neighbours, so you can stop walking.' },
+  evader: { name: 'The Wax Evader', icon: 'evader', cat: 'machines', base: 50, g: 1.12, secs: 6, makes: ['frame', 'comb'], desc: 'Scrapes frames for you. Your own clean work still pays more.' },
+  spin:   { name: 'The Spin Doctor', icon: 'spin', cat: 'machines', base: 65, g: 1.12, secs: 4, makes: ['comb', 'jar'], desc: 'Spins combs into jars for you. Always a good story.' },
+  dock:   { name: 'Sales Dock', icon: 'dock', cat: 'machines', base: 80, g: 1.12, secs: 3, makes: ['jar', 'cash'], desc: 'Sells jars the moment they arrive.' },
+  line:   { name: 'Beeline', icon: 'line', cat: 'arms', base: 30, g: 1.06, desc: 'Lays itself from a hive to the house. Never walks, never gets stung.' },
+  /* plants: they need certain buildings touching them, and then run everything those make. dig = the big ones wear out plantings close by */
+  cabin:  { name: 'The Honey Cabin', icon: 'cabin', cat: 'plants', plant: 1, base: 70, g: 1.35, secs: 8, makes: ['frame', 'cash'], needs: { hive: 1 }, desc: 'Quaint. Takes frames from the hives it touches and does everything by hand, slowly.' },
+  works:  { name: 'Honeyworks', size: 3, icon: 'works', cat: 'plants', plant: 1, base: 420, g: 1.2, secs: 2.4, makes: ['jar', 'cash'], mul: 1.15, boost: .25, needs: { hive: 2, evader: 1, spin: 1 }, desc: 'Runs the hives and machines around it and sells the jars. They all work 25% faster.' },
+  mill:   { name: 'The Combinat', size: 7, icon: 'mill', cat: 'plants', plant: 1, dig: 1, base: 52000, g: 1.3, secs: .7, makes: ['jar', 'cash'], mul: 2.2, boost: 1.5, tray: 30, needs: { hive: 4, evader: 2, spin: 2, solar: 1 }, desc: 'Chimneys. Everything around it works 2.5 times as fast, and jars sell for ×2.2.' },
+  ware:   { name: 'Fulfilment Hive', size: 19, icon: 'ware', cat: 'plants', plant: 1, dig: 1, base: 4e6, g: 1.4, secs: .15, makes: ['jar', 'cash'], mul: 5, boost: 6, tray: 120, needs: { hive: 4, evader: 3, spin: 3, solar: 1, drone: 1, lab: 1 }, desc: 'No windows. Nobody asks what it fulfils. Everything around it works seven times as fast, and jars sell for ×5.' },
+  taste:  { name: 'The Tasting Room', size: 3, icon: 'taste', cat: 'plants', plant: 1, base: 900, g: 1.25, secs: 4, makes: ['frame', 'cash'], mul: 1.6, needs: { hive: 2, clover: 1, lavend: 1 }, desc: 'Small jars, big adjectives. Honey sells for 60% more.' },
+  sanct:  { name: 'The Bee & Bee', size: 7, icon: 'sanct', cat: 'plants', plant: 1, base: 90000, g: 1.3, secs: 1.6, makes: ['frame', 'cash'], mul: 2.8, tray: 20, needs: { hive: 3, clover: 1, linden: 1, orchard: 1 }, desc: 'Breakfast included. Guests pay ×2.8 to meet the bees.' },
+  park:   { name: 'Hundred Acre Would', size: 19, icon: 'park', cat: 'plants', plant: 1, base: 6e6, g: 1.4, secs: .5, makes: ['frame', 'cash'], mul: 7, tray: 60, needs: { hive: 5, lavend: 1, linden: 1, orchard: 1, manuka: 1 }, desc: 'A nature reserve, if you would. Honey sells for ×7 at the gift shop.' },
+  /* plantings: hives in reach make their honey */
+  clover: { name: 'Clover Clause', icon: 'clover', cat: 'nature', flora: 'Clover honey', gain: .25, base: 60, g: 1.16, range: 1, desc: 'A clover field. Hives in reach make clover honey, worth 25% more.' },
+  lavend: { name: 'Purple Reign', icon: 'lavend', cat: 'nature', flora: 'Lavender honey', gain: .4, base: 260, g: 1.18, range: 1, desc: 'A lavender field. Hives in reach make lavender honey, worth 40% more.' },
+  linden: { name: 'Linden Loan', icon: 'linden', cat: 'nature', flora: 'Linden honey', gain: .6, base: 3200, g: 1.2, range: 2, desc: 'A linden grove. Hives in reach make linden honey, worth 60% more.' },
+  orchard: { name: 'Fruit of the Loan', icon: 'orchard', cat: 'nature', flora: 'Orchard honey', gain: .8, base: 11000, g: 1.2, range: 2, desc: 'An orchard. Hives in reach make blossom honey, worth 80% more.' },
+  manuka: { name: 'Manuka Money', icon: 'manuka', cat: 'nature', flora: 'Manuka honey', gain: 1.6, base: 150000, g: 1.25, range: 2, desc: 'Manuka scrub. Hives in reach make manuka honey, worth 160% more. The label does the rest.' },
+  buoy:   { name: 'Offshore hive', icon: 'buoy', cat: 'bees', as: 'hive', base: 0, g: 1, water: 1, desc: 'A hive on a raft, for water only. Seaweed honey, sold in no particular country.' },
+  bearm:  { name: 'Bear Arms', icon: 'bearm', cat: 'service', base: 900, g: 1.4, range: 3, desc: 'A robot arm with paws. Hugs bears until they leave.' },
+  smoke:  { name: 'Smooth Operator', icon: 'smoke', cat: 'service', base: 700, g: 1.22, range: 2, secs: 3, desc: 'Smokes the hives in reach for you. Calm hives are 30% faster.' },
+  push:   { name: 'Pollen Pusher', icon: 'push', cat: 'service', base: 1500, g: 1.24, range: 2, secs: 3, desc: 'Dusts hives in reach: 60% faster.' },
+  long:   { name: 'Long Arm of the Lawn', icon: 'long', cat: 'arms', base: 1800, g: 1.18, range: 3, secs: 3.4, carry: 3, moves: 1, desc: 'One arm for a whole neighbourhood. Reaches 3 tiles, carries 3.' },
+  sign:   { name: 'Buzz Marketing', size: 2, icon: 'sign', cat: 'service', base: 6000, g: 1.6, desc: 'Every sale everywhere +5%.' },
+  drone:  { name: 'Drone Capitalism', size: 3, icon: 'drone', cat: 'arms', base: 9000, g: 1.22, range: 8, secs: 5, carry: 6, moves: 1, fly: 1, desc: 'Flies frames home, and anything else where it is needed, within 8 tiles. Stops to charge. Arms never do.' },
+  heat:   { name: 'Climate Denier', icon: 'heat', cat: 'service', base: 16000, g: 1.3, range: 2, desc: 'Hives in reach ignore winter and bad ground.' },
+  solar:  { name: 'Sunny Disposition', size: 2, icon: 'solar', cat: 'service', base: 420, g: 1.2, range: 2, desc: 'Solar panels. Machines and arms in reach +25%.' },
+  lab:    { name: 'The Nectar Institute', size: 3, icon: 'lab', cat: 'service', base: 1100, g: 1.55, secs: 12, desc: 'Bee scientists. They make science, science makes formulas.' },
   /* space only */
   glass:  { name: 'The Glass Ceiling', icon: 'glass', cat: 'space', space: 1, base: 200, g: 1.17, range: 2, desc: 'Greenhouse. Hives in reach get air.' },
   ice:    { name: 'Ice Breaker', icon: 'ice', cat: 'space', space: 1, base: 320, g: 1.2, secs: 5, makes: [null, 'ice'], desc: 'Drills ice, for terraformers.' },
@@ -96,6 +112,27 @@ DATA.kinds = {
   lift:   { name: 'Upward Mobility', size: 7, icon: 'lift', cat: 'space', space: 1, base: 12000, g: 1.6, secs: 2.5, makes: ['jar', 'cash'], mul: 2.5, tray: 24, desc: 'Space elevator. Jars sell for ×2.5.' },
   nest:   { name: 'Drone nest', hidden: 1, base: 0, g: 1, range: 3, secs: 4, carry: 2, moves: 1, fly: 1, desc: '' },
 };
+/* The ladder: each permit is paid for once and opens the buildings in gives. need = the one before it.
+   path: '' for everyone, dig = Extraction, grow = Nature. You can climb both */
+DATA.paths = { '': 'The trunk', dig: 'Extraction', grow: 'Nature' };
+DATA.permits = [
+  { id: 'craft', path: '', cost: 30, name: 'Cottage industry', why: 'Tell the council it is still a hobby', gives: ['cabin', 'grab', 'evader', 'spin', 'dock'] },
+  { id: 'pipes', path: '', need: 'craft', cost: 150, name: 'Plumbing licence', why: 'Have honey reclassified as water', say: 'Buildings lay their own pipes, up to 6 tiles', gives: [] },
+  { id: 'works', path: '', need: 'craft', cost: 400, name: 'Light industry', why: 'Start calling the shed “premises”', gives: ['works', 'cell', 'solar'] },
+  { id: 'bears', path: '', need: 'works', cost: 1400, name: 'The right to bear arms', why: 'Misread the constitution, on purpose', gives: ['bearm', 'long'] },
+  { id: 'study', path: '', need: 'works', cost: 1600, name: 'Independent science', why: 'Fund it until it agrees with you', gives: ['lab'] },
+  { id: 'sea', path: '', need: 'works', cost: 9000, tool: 'offshore', name: 'Offshore accounts', why: 'Lobby for offshore hives. The sea had no lawyer', say: 'Build on water', gives: ['buoy'] },
+  { id: 'smoke', path: 'dig', need: 'works', cost: 800, name: 'Clean air exemption', why: 'Have the smoke listed as ambience', gives: ['smoke', 'push'] },
+  { id: 'fleet', path: 'dig', need: 'smoke', cost: 12000, name: 'Airspace', why: 'Buy the sky a very nice lunch', gives: ['drone', 'sign'] },
+  { id: 'mill', path: 'dig', need: 'fleet', cost: 60000, name: 'Heavy industry', why: 'Take the zoning board fishing. On your yacht', gives: ['mill', 'heat'] },
+  { id: 'ware', path: 'dig', need: 'mill', cost: 5e6, name: 'Too big to fail', why: 'Get the county to sign for a parcel', gives: ['ware'] },
+  { id: 'seeds', path: 'grow', need: 'works', cost: 500, name: 'Seed capital', why: 'Put the flower bed up as collateral', gives: ['clover', 'lavend', 'taste'] },
+  { id: 'trees', path: 'grow', need: 'seeds', cost: 8000, name: 'Branch banking', why: 'Open an account at every tree', gives: ['linden', 'orchard'] },
+  { id: 'wild', path: 'grow', need: 'trees', cost: 70000, name: 'Rewilding grant', why: 'Get paid to stop mowing', gives: ['sanct', 'manuka'] },
+  { id: 'park', path: 'grow', need: 'wild', cost: 5e6, name: 'National park status', why: 'Name it after a senator', gives: ['park'] },
+];
+DATA.HONEY_X = .03; // every honey you have jarred adds this much to every sale
+DATA.WEAR = .5;     // what a big plant leaves of the plantings within 2 tiles
 DATA.items = { frame: 'frames', comb: 'combs', jar: 'jars', ice: 'ice' };
 DATA.FLY = { trips: 8, rest: .5 }; // a drone's battery: trips on one charge, and how long it charges against how long those trips took
 DATA.LINE_MAX = 6; DATA.LINE_SPEED = 1.5; DATA.LINE_GAP = 1.1; // tiles a second, and tiles between two trays: together, how much one belt can take
@@ -137,13 +174,16 @@ DATA.trees = {
   ice: { node: [{ id: 'speed', name: 'Hotter drill', max: 4, k: 1.2, x: .4, say: n => `Drills ${n}% faster` }, { id: 'cap', name: 'Bigger freezer', max: 3, k: .6, x: 6, say: n => `Holds ${n} more` }], cap: [{ id: 'core', name: 'Core values', k: 7, say: 'Drills ×2.5', speed: 2.5 }, { id: 'comet', name: 'Comet catcher', k: 7, say: 'Drills ×1.5, holds double', speed: 1.5, tray: 2 }] },
   terra: { node: [{ id: 'speed', name: 'Growth mindset', max: 4, k: 1.2, x: .5, say: n => `Terraforms ${n}% faster` }, { id: 'range', name: 'Longer hose', max: 3, k: 1.8, x: 1, say: n => `Reaches ${n} more tile${n > 1 ? 's' : ''}` }], cap: [{ id: 'twin', name: 'Double nature', k: 6, say: 'Two tiles per ice', yield: 2 }, { id: 'world', name: 'Global warming', k: 6, say: 'Reaches the whole planet', world: 1 }] },
   lift: { node: MAKE('First-class cabin', 'Jars sell for'), cap: [{ id: 'express', name: 'Express car', k: 7, say: 'Twice as fast', speed: 2 }, { id: 'exit', name: 'Exit strategy', k: 7, say: 'Jars sell for 60% more', value: 1.6 }] },
-  heat: { node: [SERVICE[1]] }, line: { node: [{ id: 'speed', name: 'Faster belt', max: 4, k: 1.5, x: .6, say: n => `Runs ${n}% faster` }, { id: 'carry', name: 'Taller trays', max: 3, k: 2.4, x: 1, say: n => `Every tray holds ${n} more` }] }, sign: { node: [] },
+  heat: { node: [SERVICE[1]] }, bearm: { node: [SERVICE[1]] }, line: { node: [{ id: 'speed', name: 'Faster belt', max: 4, k: 1.5, x: .6, say: n => `Runs ${n}% faster` }, { id: 'carry', name: 'Taller trays', max: 3, k: 2.4, x: 1, say: n => `Every tray holds ${n} more` }] }, sign: { node: [] },
 };
+const PLANT = (a, b, x, y) => ({ node: [{ id: 'speed', name: a, max: 4, k: .9, x: .35, say: n => `Works ${n}% faster` }, { id: 'value', name: b, max: 4, k: 1.2, x: .15, say: n => `Honey sells for ${n}% more` }], cap: [{ id: 'fast', name: x[0], k: 6, say: x[1], speed: 2 }, { id: 'dear', name: y[0], k: 6, say: y[1], value: 1.5 }] });
+for (const [k, ...a] of [['cabin', 'Another aunt', 'Gingham lids'], ['works', 'Extra shifts', 'Nicer labels'], ['mill', 'No lunch', 'Bigger claims'], ['ware', 'No doors', 'Prime honey'], ['taste', 'Longer pours', 'Longer words'], ['sanct', 'More beds', 'Linen napkins'], ['park', 'More trails', 'Gift shop']]) DATA.trees[k] = PLANT(...a, ['Night shift', 'Works twice as fast'], ['Heritage brand', 'Honey sells for 50% more']);
+for (const k of ['clover', 'lavend', 'linden', 'orchard', 'manuka']) DATA.trees[k] = { node: [{ id: 'pot', name: 'Greener thumbs', max: 4, k: 1.4, x: .3, say: n => `Its honey is worth ${n}% more extra` }, { id: 'range', name: 'Longer roots', max: 2, k: 2.5, x: 1, say: n => `Reaches ${n} more tile${n > 1 ? 's' : ''}` }] };
 DATA.CAP_POINTS = 5;
 
 /* Developing land in bulk. */
 DATA.bulk = {
-  cell: { name: 'Cookie cutter', plots: 5, desc: 'Stamps a whole production cell in one tap.' },
+  cell: { name: 'Cookie cutter', desc: 'Stamps a Honeyworks with everything it needs, in one tap.' },
   estate: { name: 'Combglomerate', plots: 9, desc: 'One factory the size of a plot. Does everything.' },
 };
 DATA.ESTATE_MAX = 10;
@@ -200,7 +240,7 @@ DATA.tools = [
   { id: 'comb',    icon: 'comb',   name: 'Deep pockets',   max: 60, base: 70,   k: 2.7,  desc: 'Every frame +15%.' },
   { id: 'servo',   icon: 'grab',   name: 'Arms race',      max: 30, base: 400,  k: 3.4,  desc: 'Every arm, drone and machine +10%.' },
   { id: 'seed',    icon: 'sprout', name: 'Seed funding',   max: 12, base: 3e6,  k: 6, space: 1, desc: 'Terraforming +30%.' },
-  { id: 'offshore', icon: 'wave',  name: 'Offshore accounts', max: 1, base: 9000, k: 1,  desc: 'Build on water.' },
+  { id: 'offshore', icon: 'wave',  name: 'Offshore accounts', max: 1, base: 9000, k: 1, perm: 1, desc: 'Build on water.' },
   { id: 'picnic',  icon: 'bear',   name: 'Bear market hedge', max: 1, base: 30000, k: 1, desc: 'The bear brings jelly instead of eating frames.' },
   { id: 'net',     icon: 'net',    name: 'Safety net',     max: 1,  base: 2e6,  k: 1,    desc: 'Signs any investor you miss.' },
   { id: 'agent',   icon: 'land',   name: 'Manifest Nectarny', max: 1, base: 5e6, k: 1,   desc: 'Buys the cheapest plot when it is under a tenth of your cash.' },
@@ -276,19 +316,19 @@ DATA.goals = [
   { t: 'Hold a hive to smoke it calm', go: 'hive', how: 'Taking frames annoys bees. Angry bees sting.', p: S => [S.st.smoked, 1], r: { jelly: 1, cash: 10 } },
   { t: 'Buy a honey spinner', go: 'up:tools', how: 'In Upgrades. Opens up machines.', p: S => [S.up.spinner || S.rb.spin ? 1 : 0, 1], r: { cash: 25 } },
   { t: 'Trade your jars for buckets', go: 'panel:market', how: 'In the Market. More room lets you wait for a good price.', p: S => [Math.min(1, S.hx.cellar), 1], r: { cash: 60 } },
-  { t: 'Build an arm between a hive and the Honey House', go: 'build:grab', how: 'It carries, so you stop walking. Green tiles fit best.', p: S => [S.st.moved, 1], r: { cash: 60 } },
+  { t: 'Get your first permit: Cottage industry', go: 'up:permits', how: 'In Upgrades, under Permits. Permits open new buildings.', p: S => [S.perm.craft ? 1 : 0, 1], r: { cash: 60 } },
   { t: 'Light a candle', go: 'up:tools', how: 'In Upgrades. Costs wax, helps for 90 seconds.', p: S => [S.st.candles, 1], r: { jelly: 2 } },
   { t: 'Buy the plot next door', go: 'plot', how: 'Tap land next to yours. More plots, more buildings.', p: () => [SIM.plotsOwned(), 2], r: { cash: 120 } },
-  { t: 'Run a Beeline from a hive to the Honey House', go: 'build:line', how: 'Tap Beeline, then the hive, then the house. No more long walks.', p: S => [S.st.piped, 1], r: { cash: 150 } },
-  { t: 'Build a Wax Evader next to an arm', go: 'build:evader', how: 'The arm feeds it. It scrapes for you.', p: S => [S.st.machined, 1], r: { cash: 80 }, gift: { jelly: 3 } },
+  { t: 'Build a Honey Cabin touching a hive', go: 'build:cabin', how: 'It takes the frames from hives it touches and sells the honey itself.', p: () => [Math.min(1, SIM.running('cabin') + SIM.running('works')), 1], r: { cash: 150 } },
+  { t: 'Get the plumbing licence', go: 'up:permits', how: 'Then buildings lay their own pipes. No more long walks.', p: S => [S.perm.pipes ? 1 : 0, 1], r: { cash: 250 }, gift: { jelly: 3 } },
   { t: 'Hire bumblebees', go: 'up:bees', how: 'In Upgrades, under Bees. They cost royal jelly.', p: S => [S.bees.bumble ? 1 : 0, 1], r: { wax: 25 } },
-  { t: 'Finish the line: sell a jar hands-free', go: 'line', how: 'Hive, arm, Wax Evader, Spin Doctor, Sales Dock. All touching the arm.', p: S => [S.st.auto, 1], r: { jelly: 3, cash: 200 } },
+  { t: 'Open a Honeyworks', go: 'build:works', how: 'It needs two hives, a Wax Evader and a Spin Doctor touching it.', p: () => [Math.min(1, SIM.running('works')), 1], r: { jelly: 3, cash: 200 } },
   { t: 'Add two rooms to the Honey House', go: 'up:house', how: 'In Upgrades.', p: S => [Math.min(2, SIM.rooms() - S.hx.cellar), 2], r: { jelly: 2, cash: 300 } },
-  { t: 'Give any arm two upgrades', go: 'arm', how: 'Tap an arm.', p: S => [SIM.bestTree(), 2], r: { cash: 200 } },
+  { t: 'Give one building two upgrades', go: 'arm', how: 'Tap a building.', p: S => [SIM.bestTree(), 2], r: { cash: 200 } },
   { t: 'Hit a quarterly target', go: 'panel:season', how: 'Process enough frames before the season ends.', p: S => [S.st.orders, 1], r: { jelly: 2, wax: 15 } },
   { t: 'Add a drone nest to the house', go: 'up:house', how: 'House drones fetch frames from 3 tiles around.', p: S => [S.hx.nest, 1], r: { jelly: 3 } },
   { t: 'Keep hives in three biomes', go: 'build:hive', how: 'Each ground makes its own honey.', p: () => [SIM.biomesUsed(), 3], r: { jelly: 4 } },
-  { t: 'Own five plots', go: 'plot', how: 'New buildings unlock with land.', p: () => [SIM.plotsOwned(), 5], r: { jelly: 4 } },
+  { t: 'Own five plots', go: 'plot', how: 'Tap a sale sign on the land.', p: () => [SIM.plotsOwned(), 5], r: { jelly: 4 } },
   { t: 'Build a lab for the bee scientists', go: 'build:lab', how: 'Science makes formulas. Formulas make money.', p: () => [HAS('lab'), 1], r: { jelly: 3 } },
   { t: 'Put a new formula in the jar', go: 'up:lab', how: 'In Upgrades, under Lab.', p: S => [S.form !== 'raw' ? 1 : 0, 1], r: { jelly: 4 } },
   { t: 'Stamp a Cookie cutter cell', go: 'build:cell', how: 'A whole working line in one tap.', p: S => [S.st.cells, 1], r: { jelly: 4 } },
@@ -317,7 +357,7 @@ DATA.goals = [
 /* the plan: goals in chapters, by the number of the first goal */
 DATA.chapters = [
   [0,  'By hand',             'You pick, carry, scrape, squeeze and sell.'],
-  [6,  'Stop walking',        'Arms and Beelines carry. You keep the craft.'],
+  [6,  'Stop walking',        'Buildings lay their own pipes. You keep the craft.'],
   [12, 'Hands off',           'Machines scrape, spin and sell.'],
   [19, 'Think bigger',        'New ground, new honey, bee scientists.'],
   [26, 'Buy the planet',      'Why build when you can pave?'],

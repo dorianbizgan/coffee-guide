@@ -12,7 +12,7 @@ const SIM = (() => {
       sci: 0, form: 'raw', forms: {}, crave: 0, hx: Object.fromEntries(DATA.rooms.map(r => [r.id, 0])), rack: { n: 0, v: 0, p: 0 }, held: null, combs: pool(), tank: pool(),
       up: Object.fromEntries(DATA.tools.map(t => [t.id, 0])), rb: { scrape: 0, spin: 0, sell: 0 },
       bees: { honey: 1 }, team: ['honey'], deals: {}, tried: {}, buffs: {}, badges: {}, goal: 0, comb: 0, art: 0, artT: 0,
-      cel: { hold: false }, hands: { n: 0, v: 0, p: 0, t: 0, d: 1 }, gv: 1, seen: null,
+      perm: {}, jars: {}, pv: 1, cel: { hold: false }, hands: { n: 0, v: 0, p: 0, t: 0, d: 1 }, gv: 1, seen: null,
       eq: { blade: 0, sq: 0, hand: false },
       mk: { push: 0, heat: 0, spring: 0, halt: 0, n: 0, raids: 0 },
       season: 0, seasonT: 0, year: 0, order: { need: 6, have: 0, done: false },
@@ -38,7 +38,7 @@ const SIM = (() => {
   const estates = () => S.pl.reduce((a, q) => a + Object.keys(q.est).length, 0);
   const biomesUsed = () => { const s = new Set(); S.pl.forEach((q, p) => { if (!q.open) return; q.b.forEach(b => b.k === 'hive' && s.add(G(p).tiles[b.t].b)); for (const e in q.est) s.add(G(p).plots[e].main); }); return s.size; };
   const points = b => b.up ? Object.values(b.up).reduce((a, v) => a + v, 0) : 0;
-  const bestTree = () => { let m = 0; S.pl.forEach(q => q.b.forEach(b => { if (K[b.k].moves || K[b.k].range) m = Math.max(m, points(b)); })); return m; };
+  const bestTree = () => { let m = 0; S.pl.forEach(q => q.b.forEach(b => { if (b.k !== 'hq') m = Math.max(m, points(b)); })); return m; };
   const spaceOpen = () => S.pl[1].open, placesOpen = () => S.pl.filter(p => p.open).length;
   const teamSize = () => 2 + (plotsOwned() >= 5 ? 1 : 0) + (plotsOwned() >= 20 ? 1 : 0) + (S.pl[1].open ? 1 : 0) + (S.pl[3].open ? 1 : 0);
   const effOf = (id, l = S.bees[id] || 1) => BEE[id].eff * (1 + .5 * (l - 1));
@@ -50,7 +50,7 @@ const SIM = (() => {
       fill: Math.pow(1.08, S.up.flowers) * g('fill') * (buff('rush') ? 4 : 1) * (buff('c_fill') ? 2 : 1) * (inSeason('summer') ? 1.4 : 1),
       value: Math.pow(1.15, S.up.comb) * g('value'), robot: g('robot') * Math.pow(1.1, S.up.servo) * (buff('turbo') ? 3 : 1) * (buff('c_robot') ? 2 : 1),
       blade: Math.min(.95, DATA.blades[Math.min(S.up.blade, S.eq.blade)].w * g('blade') * (buff('slick') ? 1.7 : 1)), badge: 1 + bd,
-      price: g('price') * (1 + bd) * (1 + S.art * .02) * (1 + count('sign') * .05) * (1 + .04 * S.hx.cellar) * (1 + DATA.CRAVE_X * S.crave) * (buff('c_price') ? 1.6 : 1) * (inSeason('fall') ? 1.4 : 1) * g('all') * Math.pow(1.5, S.comb) * Math.pow(1.2, Object.keys(S.deals).length),
+      price: g('price') * (1 + bd) * (1 + DATA.HONEY_X * Object.keys(S.jars).length) * (1 + S.art * .02) * (1 + count('sign') * .05) * (1 + .04 * S.hx.cellar) * (1 + DATA.CRAVE_X * S.crave) * (buff('c_price') ? 1.6 : 1) * (inSeason('fall') ? 1.4 : 1) * g('all') * Math.pow(1.5, S.comb) * Math.pow(1.2, Object.keys(S.deals).length),
       cost: (1 - Math.min(.5, b.cost || 0)) * (inSeason('spring') ? .75 : 1), jelly: g('jelly') * (inSeason('winter') ? 2 : 1), gold: g('gold') * (inSeason('spring') ? 2 : 1), away: Math.min(1.5, .5 * g('away')), twice: b.twice || 0, calm: S.team.includes('sting'),
     };
     return M;
@@ -72,7 +72,8 @@ const SIM = (() => {
       const hq = S.hx.glass && S.pl[p].b.find(h => h.k === 'hq'); if (hq && covers(p, hq, 2, b)) s.speed *= 1 + .3 * S.hx.glass;
       if (PL[p].space) { const a = air(p); let gl = 0; for (const h of S.pl[p].b) if (h.k === 'glass' && covers(p, h, stat(p, h).range, b)) gl = Math.max(gl, stat(p, h).pot); s.dome = gl; s.air = Math.max(gl ? gl + (B.green ? .3 : 0) : 0, B.green ? 1 : a.air); s.fill *= s.air * (a.fill || 1); s.bv *= a.value || 1; } }
     if (b.k === 'solar') s.pot *= B.sun || 1; else if (k.moves || k.makes || b.k === 'smoke' || b.k === 'push') { let sun = 0; for (const h of S.pl[p].b) if (h.k === 'solar' && covers(p, h, stat(p, h).range, b)) sun = Math.max(sun, stat(p, h).pot); s.sun = sun; s.speed *= 1 + .25 * sun; }
-    if (b.k === 'dock') s.value *= B.sell || 1; return b._s = s;
+    if (b.k === 'hive') { const L = {}; for (const h of S.pl[p]._flora || []) if (covers(p, h, stat(p, h).range, b)) { const g = K[h.k].gain * stat(p, h).pot * (h._worn ? DATA.WEAR : 1); if (!(L[h.k] >= g)) L[h.k] = g; } s.flora = Object.keys(L).sort((x, y) => L[y] - L[x]); s.gain = s.flora.reduce((a, k) => a + L[k], 0); s.bv *= 1 + s.gain; }
+    if (b._bo && !k.plant) s.speed *= 1 + b._bo; if (b.k === 'dock' || k.plant && k.makes[0] === 'jar') s.value *= B.sell || 1; return b._s = s;
   }
   const seasonFill = (p, s) => !PL[p].seasons || s.heat ? 1 : inSeason('winter') ? .5 : 1;
   const frameValue = (p, b) => { const s = stat(p, b); return PL[p].v * s.bv * (s.season === S.season ? 2 : 1) * s.value * M.value; };
@@ -85,15 +86,40 @@ const SIM = (() => {
   /* ---- topology: who can reach whom ---- */
   function rewire(p) {
     const q = S.pl[p], g = G(p); q._at = {}; q._id = {}; for (const b of q.b) { delete b._s; delete b._done; delete b._ray; if (b.t !== undefined) for (const c of cells(b)) q._at[c] = b; q._id[b.id] = b; }
-    q._own = new Set(q.own); q._hives = q.b.filter(b => b.k === 'hive'); q._make = q.b.filter(b => K[b.k].makes); q._arms = q.b.filter(b => K[b.k].moves || b.k === 'smoke' || b.k === 'push'); q._labs = q.b.filter(b => b.k === 'lab'); q._lines = q.b.filter(b => b.k === 'line'); q._t = new Set(q.terra);
+    q._own = new Set(q.own); q._hives = q.b.filter(b => b.k === 'hive'); q._make = q.b.filter(b => K[b.k].makes); q._arms = q.b.filter(b => K[b.k].moves || b.k === 'smoke' || b.k === 'push'); q._labs = q.b.filter(b => b.k === 'lab'); q._lines = q.b.filter(b => b.k === 'line'); q._t = new Set(q.terra); q._flora = q.b.filter(b => K[b.k].flora); q._plants = q.b.filter(b => K[b.k].plant); touch(p, q);
     const hq = q.b.find(b => b.k === 'hq'), N = q._nest = q._nest || []; N.length = Math.min(N.length, S.hx.nest); while (N.length < S.hx.nest) N.push({ id: 'n' + N.length, k: 'nest', job: null, p: 0 }); if (hq) for (const a of N) { delete a._s; a.t = hq.t; a.x = hq.x; q._arms.push(a); } // the house's own drones
-    for (const a of q._arms) { const near = [...new Set(reach(p, a, stat(p, a).range).map(t => q._at[t]).filter(Boolean))]; if (a.k === 'nest') near.unshift(hq); a._src = near.filter(b => b.k === 'hive' || K[b.k].makes && !SINK[K[b.k].makes[1]]); a._dst = near.filter(b => b.k === 'hq' || K[b.k].makes); a._hv = near.filter(b => b.k === 'hive'); if (a.job && (!q._id[a.job.a] || a.job.b && !q._id[a.job.b])) { a.job = null; } }
-    for (let n = -1; n !== q.b.length;) { n = q.b.length; q.b = q.b.filter(b => b.k !== 'line' || q._id[b.a] && q._id[b.b] || (delete q._id[b.id], false)); } q._lines = q.b.filter(b => b.k === 'line'); q._lines.forEach(l => { l._in = q._lines.filter(b => b.b === l.id); });
+    for (const a of q._arms) { const near = beside(p, a, stat(p, a).range); if (a.k === 'nest') near.unshift(hq); a._src = near.filter(b => b.k === 'hive' || K[b.k].makes && !SINK[K[b.k].makes[1]]); a._dst = near.filter(b => b.k === 'hq' || K[b.k].makes && b._ok !== false); a._hv = near.filter(b => b.k === 'hive'); if (a.job && (!q._id[a.job.a] || a.job.b && !q._id[a.job.b])) { a.job = null; } }
+    for (let n = -1; n !== q.b.length;) { n = q.b.length; q.b = q.b.filter(b => b.k !== 'line' || q._id[b.a] && q._id[b.b] || (delete q._id[b.id], false)); } plumb(p, q); q._lines = q.b.filter(b => b.k === 'line'); q._lines.forEach(l => { l._in = q._lines.filter(b => b.b === l.id); });
     counts = {}; S.pl.forEach(r => r.b.forEach(b => counts[b.k] = (counts[b.k] || 0) + 1)); q._est = null; q._ver = (q._ver || 0) + 1; calc(); emit('wire', p);
   }
+  const beside = (p, a, r) => [...new Set(reach(p, a, r).map(t => S.pl[p]._at[t]).filter(Boolean))];
+  function lacking(k, near) { const n = {}, L = []; near.forEach(b => n[b.k] = (n[b.k] || 0) + 1); const N = K[k].needs || {}; for (const x in N) if ((n[x] || 0) < N[x]) L.push([x, N[x] - (n[x] || 0)]); return L; }
+  function touch(p, q) {
+    for (const b of q.b) { delete b._bo; delete b._worn; }
+    for (const b of q._plants) { const k = K[b.k], near = beside(p, b, 1); b._miss = lacking(b.k, near); const was = b._ok; b._ok = !b._miss.length; if (b._ok && was === false && b._seen) emit('opened', { p, b }); b._seen = 1; if (!b._ok) { b._src = b._dst = []; continue; }
+      b._src = near.filter(x => x.k === 'hive' || K[x.k].makes && !K[x.k].plant && !SINK[K[x.k].makes[1]]); b._dst = [b, ...near.filter(x => K[x.k].makes && !K[x.k].plant && x.k !== 'ice')]; if (k.boost) near.forEach(x => { if (x.k === 'hive' || K[x.k].makes && !K[x.k].plant) x._bo = Math.max(x._bo || 0, k.boost); }); }
+    const dig = q._plants.filter(b => K[b.k].dig); if (dig.length) for (const f of q._flora) f._worn = dig.some(d => covers(p, d, 2, f));
+  }
+  /* a plant hands things from neighbour to neighbour at once: hives to scrapers, scrapers to spinners, and jars to whoever sells */
+  function tickPlant(p, b, dt) {
+    if (!b._ok || (b._cd = (b._cd || 0) - dt) > 0) return; b._cd = .4; for (const ty of ['jar', 'comb', 'frame']) for (const a of b._src) { if (outType(a) !== ty) continue; const n = Math.floor(outN(a) - (a._out || 0)); if (n < 1) continue;
+      let B = null, br = 0; for (const d of b._dst) { const r = room(p, d, ty); if (r >= 1 && r > br) { br = r; B = d; } } if (!B) continue; const w = Math.min(n, Math.floor(br), Math.max(4, K[b.k].tray || 0)), it = take(p, a, w); if (!it.n) continue; give(p, B, ty, it); S.st.moved += it.n; b._go = b._go || {}; b._go[a.id] = S.t; if (B !== b) b._go[B.id] = S.t; emit('hand', { p, b, a, B, ty, n: it.n }); }
+  }
+  /* pipes: whatever nobody carries away finds its own way to the nearest building that wants it */
+  function plumb(p, q) {
+    const auto = q.b.filter(b => b.k === 'line' && b.auto); if (!S.perm.pipes && !auto.length) return; const g = G(p), had = new Set(), keep = {}, out = []; for (const l of q.b) if (l.k === 'line' && !l.auto) had.add(l.a); for (const l of auto) keep[l.a] = l;
+    const held = new Set(); for (const a of [...q._arms, ...q._plants]) for (const s of a._src || []) { const ty = outType(s); if ((a._dst || []).some(d => d !== s && accepts(d, ty))) held.add(s.id); }
+    for (const b of q.b) { const ty = outType(b), old = keep[b.id]; if (!ty || had.has(b.id)) continue; let to = null, home = null; if (S.perm.pipes && !held.has(b.id)) { const seen = new Set([b]); for (let r = 1; r <= DATA.LINE_MAX && !to; r++) for (const t of reach(p, b, r)) { const x = q._at[t]; if (!x || seen.has(x)) continue; seen.add(x); if (!accepts(x, ty) || x._ok === false) continue; if (x.k === 'hq') home = home || x; else { to = x; break; } } }
+      to = to || home; if (old && to && old.b === to.id) { delete keep[b.id]; continue; } if (to) out.push({ id: S.nid++, k: 'line', auto: 1, a: b.id, b: to.id, len: Math.max(1, apart(p, b, to)), q: [], paid: 0, up: old && old.up }); }
+    const gone = new Set(Object.values(keep).map(l => l.id)); if (!gone.size && !out.length) return; for (const l of Object.values(keep)) for (const it of l.q || []) if (it.ty !== 'ice') { const d = it.ty === 'frame' ? S.rack : it.ty === 'comb' ? S.combs : S.tank; d.n += it.n; d.v += it.v; const Z = q._id[l.b]; if (Z) Z._inc = Math.max(0, (Z._inc || 0) - it.n); }
+    q.b = q.b.filter(b => !gone.has(b.id)).concat(out); gone.forEach(id => delete q._id[id]); out.forEach(l => { q._id[l.id] = l; });
+  }
+  const running = k => S.pl.reduce((a, q) => a + (q._plants || []).filter(b => b.k === k && b._ok).length, 0);
   const outType = b => b.k === 'hive' ? 'frame' : K[b.k].makes && !SINK[K[b.k].makes[1]] ? K[b.k].makes[1] : null, outN = b => b.k === 'hive' ? b.r : b.o ? b.o.n : 0;
-  function room(p, b, ty) { if (b.k === 'hq') return ty === 'ice' ? 0 : ty === 'frame' ? rackMax() - S.rack.n : ty === 'jar' ? storeRoom() : 400; return K[b.k].makes && K[b.k].makes[0] === ty ? stat(p, b).cap - b.i.n - (b._inc || 0) : 0; }
-  function take(p, b, n) { if (b.k === 'hive') { n = Math.min(n, b.r); b.r -= n; let v = 0; for (let i = 0; i < n; i++) v += frameValue(p, b); if (b.up && b.up.royal && jellyCool <= 0 && Math.random() < .05) { jellyCool = 20; jelly(Math.ceil(M.jelly)); } S.st.pulled += n; return { n, v }; } n = Math.min(n, Math.floor(b.o.n)); const v = b.o.n ? b.o.v * n / b.o.n : 0; b.o.n -= n; b.o.v -= v; return { n, v }; }
+  function room(p, b, ty) { if (b.k === 'hq') return ty === 'ice' ? 0 : ty === 'frame' ? rackMax() - S.rack.n : ty === 'jar' ? storeRoom() : 400; return b._ok !== false && K[b.k].makes && K[b.k].makes[0] === ty ? stat(p, b).cap - b.i.n - (b._inc || 0) : 0; }
+  function take(p, b, n) { if (b.k === 'hive') { n = Math.min(n, b.r); b.r -= n; const v = frameValue(p, b) * n; if (n) taste(p, b); if (b.up && b.up.royal && jellyCool <= 0 && Math.random() < .05) { jellyCool = 20; jelly(Math.ceil(M.jelly)); } S.st.pulled += n; return { n, v }; } n = Math.min(n, Math.floor(b.o.n)); const v = b.o.n ? b.o.v * n / b.o.n : 0; b.o.n -= n; b.o.v -= v; return { n, v }; }
+  function honeyOf(p, b) { const s = stat(p, b); return s.flora && s.flora.length ? [s.flora[0], K[s.flora[0]].flora] : [G(p).tiles[b.t].b, bio(p, b.t).honey || 'Honey']; }
+  function taste(p, b) { const [id, name] = honeyOf(p, b); if (S.jars[id]) return; S.jars[id] = 1; calc(); if (S.st.pulled > 0) emit('honey', { id, name, n: Object.keys(S.jars).length }); }
   function give(p, b, ty, it) { if (b.k === 'hq') { const d = ty === 'frame' ? S.rack : ty === 'comb' ? S.combs : S.tank; d.n += it.n; d.v += it.v; if (ty === 'frame') S.rack.p = p; } else { b.i.n += it.n; b.i.v += it.v; } }
 
   function tickArm(p, a, dt) {
@@ -159,9 +185,10 @@ const SIM = (() => {
     const s = stat(p, b), k = K[b.k];
     if (b.k === 'ice') { if (b.o.n >= s.cap) { b.a = 0; return; } b.a = 1; b.w = (b.w || 0) + makeRate(p, b) * dt; if (b.w >= 1) { const n = Math.floor(b.w); b.w -= n; b.o.n = Math.min(s.cap, b.o.n + n); } return; }
     if (b.k === 'terra' && b._done === S.pl[p].terra.length) { b.a = 0; return; }
-    if (b.i.n < 1) { b.a = 0; return; } if (b.o && b.o.n >= s.cap) return; b.w = (b.w || 0) + makeRate(p, b) * dt; b.a = 1; if (b.w < 1) return; let n = Math.min(Math.floor(b.w), Math.floor(b.i.n)); b.w = Math.min(1, b.w - n); const v = b.i.v * n / b.i.n * s.value; b.i.v -= b.i.v * n / b.i.n; b.i.n -= n; if (b.k === 'terra') { for (let i = 0; i < n * s.yield; i++) { const t = dead(p, b, s); if (t < 0) { b._done = S.pl[p].terra.length; break; } b._to = t; terraform(p, t); } return; } S.st.machined += n;
-    if (k.makes[1] === 'cash') { const kp = stow(n, v), c = v * (1 - kp) * M.price * Math.max(1, demand()); earn(c); got += c; S.st.auto += n; S.st.sales++; b._sold = S.t; emit('dock', { p, b, c, kept: n * kp }); } else { let m = n; if (k.makes[1] === 'comb') { if (M.twice) for (let i = 0; i < n; i++) if (Math.random() < M.twice) m++; frames(n); S.wax += .3 * n; } b.o.n += n; b.o.v += v * m / n; }
+    if (b._ok === false || b.i.n < 1) { b.a = 0; return; } if (b.o && b.o.n >= s.cap) return; b.w = (b.w || 0) + makeRate(p, b) * dt; b.a = 1; if (b.w < 1) return; let n = Math.min(Math.floor(b.w), Math.floor(b.i.n)); b.w = Math.min(1, b.w - n); const v = b.i.v * n / b.i.n * s.value; b.i.v -= b.i.v * n / b.i.n; b.i.n -= n; if (b.k === 'terra') { for (let i = 0; i < n * s.yield; i++) { const t = dead(p, b, s); if (t < 0) { b._done = S.pl[p].terra.length; break; } b._to = t; terraform(p, t); } return; } S.st.machined += n;
+    if (k.makes[1] === 'cash') { if (k.makes[0] === 'frame') { frames(n); S.wax += .3 * n; } const kp = stow(n, v), c = v * (1 - kp) * M.price * Math.max(1, demand()); earn(c); got += c; S.st.auto += n; S.st.sales++; b._sold = S.t; emit('dock', { p, b, c, kept: n * kp }); } else { let m = n; if (k.makes[1] === 'comb') { if (M.twice) for (let i = 0; i < n; i++) if (Math.random() < M.twice) m++; frames(n); S.wax += .3 * n; } b.o.n += n; b.o.v += v * m / n; }
   }
+  function hurry(p, id) { const b = byId(p, id); if (!b || !b.i || b._ok === false || b.i.n < 1 || S.t < (b._hu || 0)) return false; b._hu = S.t + .3; b.w = (b.w || 0) + .5; return true; } // a pat on the machine
   function dead(p, b, s = stat(p, b)) { // the nearest tile this terraformer can still bring to life
     const g = G(p), near = [...cells(b), ...reach(p, b, s.range)].find(t => !alive(p, t)); if (near !== undefined) return near; if (!s.world) return -1;
     const o = g.tiles[b.t].p; let best = -1, bd = -2; for (const T of g.tiles) { const d = T.p[0] * o[0] + T.p[1] * o[1] + T.p[2] * o[2]; if (d > bd && !alive(p, T.i)) { bd = d; best = T.i; } } return best;
@@ -172,19 +199,19 @@ const SIM = (() => {
   function frames(n) { S.st.frames += n; const o = S.order; o.have += n; if (!o.done && o.have >= o.need) { o.done = true; S.st.orders++; const j = 2 + placesOpen() + Math.floor(plotsOwned() / 10); S.jelly += j; emit('order', j); } }
 
   /* ---- a Combglomerate is worth what its tiles would earn, run well ---- */
-  function estateBase(p, i, raw) { const g = G(p), A = raw ? AIRHOME : air(p); return (A.fill || 1) * (A.value || 1) * g.plots[i].tiles.reduce((a, t) => { const B = raw ? BIO[g.tiles[t].b] : bio(p, t); return a + (B.nohive ? B.water ? .35 : .5 : B.fill * B.value * (B.speed || 1)); }, 0) * PL[p].v / FILL_SECS * .8; }
+  function estateBase(p, i, raw) { const g = G(p), A = raw ? AIRHOME : air(p); return (A.fill || 1) * (A.value || 1) * g.plots[i].tiles.reduce((a, t) => { const B = raw ? BIO[g.tiles[t].b] : bio(p, t); return a + (B.water ? .35 : B.nohive ? .5 : B.fill * B.value * (B.speed || 1)); }, 0) * PL[p].v / FILL_SECS * .8; }
   const estateRate = (p, i, l = S.pl[p].est[i]) => estateBase(p, i) * Math.pow(1.6, l - 1) * M.fill * M.value * Math.sqrt(M.robot) * M.price * (PL[p].seasons && inSeason('winter') ? .8 : 1);
   const estateCost = (p, i) => { const l = S.pl[p].est[i] || 0; return Math.ceil(estateBase(p, i, 1) * (l ? 420 * Math.pow(2.5, l) : 1900 * Math.pow(1.13, estates())) * M.cost); };
 
   /* ---- prices ---- */
   const scale = p => PL[p].gear || 1, onPlanet = (p, k) => S.pl[p].b.reduce((a, b) => a + (b.k === k), 0);
-  const kindCost = (k, p = S.cur, extra = 0) => Math.ceil(K[k].base * Math.pow(K[k].g, Math.max(0, onPlanet(p, k) + extra - (k === 'hive' ? 1 : 0))) * scale(p) * (k === 'hive' ? M.cost : 1));
+  const kindCost = (k, p = S.cur, extra = 0) => K[k].as ? 3 * kindCost(K[k].as, p, extra) : Math.ceil(K[k].base * Math.pow(K[k].g, Math.max(0, onPlanet(p, k) + extra - (k === 'hive' ? 1 : 0))) * scale(p) * (k === 'hive' ? M.cost : 1));
   const nodeCost = (p, b, id) => { const n = NODE[b.k][id], l = (b.up && b.up[id]) || 0; if (b.k === 'hq') return Math.ceil(n.base * Math.pow(3.1, S.rb[id])); return Math.ceil(Math.max(40, K[b.k].base * 1.6) * n.k * Math.pow(2.3, l) * scale(p)); };
   const plotCost = (p, i) => { const g = G(p), q = g.plots[i]; return Math.ceil((PL[p].plot || PL[p].v * 26) * Math.pow(p ? 1.13 : 1.135, S.pl[p].own.length - 1) * (.8 + q.far * .1) * (q.main === 'ocean' ? .6 : 1)); };
   const toolCost = id => Math.ceil(TOOL[id].base * Math.pow(TOOL[id].k, S.up[id]) * (1 - .07 * S.hx.office)), ROOM = Object.fromEntries(DATA.rooms.map(r => [r.id, r])), roomCost = id => Math.ceil(ROOM[id].base * Math.pow(ROOM[id].k, S.hx[id])), candleCost = () => Math.round(18 * Math.pow(1.18, Math.min(30, plotsOwned() - 1)));
   const combCost = () => DATA.comb.base * Math.pow(DATA.comb.k, S.comb), beeCost = id => BEE[id].buy !== undefined ? BEE[id].buy : 0, beeLevelCost = id => Math.round(BEE[id].tier * 3 * Math.pow(1.9, S.bees[id] - 1));
   const forSale = p => { const g = G(p), q = S.pl[p], s = new Set(); q.own.forEach(i => g.plots[i].nb.forEach(j => { if (!q._own.has(j)) s.add(j); })); return [...s]; };
-  const unlocked = k => plotsOwned() >= (K[k].plots || 0), bulkOpen = k => plotsOwned() >= DATA.bulk[k].plots;
+  const PERM = Object.fromEntries(DATA.permits.map(x => [x.id, x])), permOf = k => DATA.permits.find(x => x.gives.includes(k)), unlocked = k => { const x = permOf(k); return !x || !!S.perm[x.id]; }, permOpen = id => !PERM[id].need || !!S.perm[PERM[id].need], permCost = id => Math.ceil(PERM[id].cost * (1 - .07 * S.hx.office)), bulkOpen = k => k === 'cell' ? unlocked(k) : plotsOwned() >= DATA.bulk[k].plots;
 
   const ownsAll = p => S.pl[p].open && S.pl[p].own.length >= G(p).plots.length;
   function pay(c) { if (S.cash < c) return false; S.cash -= c; return true; }
@@ -200,7 +227,7 @@ const SIM = (() => {
     g._ring = g._ring || {}; if (g._ring[t]) return g._ring[t]; const u = g.tiles[t].p, e = GEO.tangent(u), f = GEO.cross(u, e); return g._ring[t] = g.nb[t].map(j => [Math.atan2(GEO.dot(g.tiles[j].p, f), GEO.dot(g.tiles[j].p, e)), j]).sort((a, b) => a[0] - b[0]).map(a => a[1]);
   }
   function foot(k, t, p = S.cur, moving, rot = 0, n = sizeOf(k)) { // the tiles it would take, or null. rot picks between the ways it fits
-    if (n === 1) return [t]; const g = G(p), R = ring(g, t), ok = j => !whyTile(k, j, p, moving), L = []; if (!ok(t)) return null; if (n === 7) return R.every(ok) ? [t, ...R] : null;
+    if (n === 1) return [t]; const g = G(p), R = ring(g, t), ok = j => !whyTile(k, j, p, moving), L = []; if (!ok(t)) return null; if (n === 7) return R.every(ok) ? [t, ...R] : null; if (n > 7) { const L2 = GEO.within(g, t, 2).filter(x => x !== t); return L2.every(ok) ? [t, ...L2] : null; }
     R.forEach((j, i) => { const c = n === 2 ? [t, j] : [t, j, R[(i + 1) % R.length]]; if (c.every(ok)) { const h = c.map(x => g.tiles[x].h); L.push([Math.max(...h) - Math.min(...h), c]); } }); if (!L.length) return null; L.sort((a, b) => a[0] - b[0]); return L[rot % L.length][1]; // level ground first
   }
   function reach(p, b, r) { const g = G(p); if (!b.x) return GEO.within(g, b.t, r); const own = new Set(cells(b)), out = new Set(); cells(b).forEach(c => GEO.within(g, c, r).forEach(t => own.has(t) || out.add(t))); return [...out]; }
@@ -208,7 +235,7 @@ const SIM = (() => {
   function growHouse(p, n) { const q = S.pl[p], b = q.b.find(x => x.k === 'hq'); if (!b || cells(b).length >= n) return; for (const t of cells(b)) { const f = foot('hq', t, p, b, 0, n); if (f && cells(b).every(c => f.includes(c))) { b.t = t; b.x = f.filter(x => x !== t); return rewire(p); } } }
   function why(k, t, p = S.cur, moving) { return whyTile(k, t, p, moving) || (foot(k, t, p, moving) ? '' : `Needs ${sizeOf(k)} free tiles together`); }
   function whyTile(k, t, p = S.cur, moving) { // a reason you cannot, or ''
-    const g = G(p), q = S.pl[p], T = g.tiles[t], B = bio(p, t); if (K[k].space && !PL[p].space) return 'Only works in space'; if (!q._own.has(T.plot)) return 'Not your land yet'; if (q.est[T.plot]) return 'That is a Combglomerate'; if (q._at[t] && q._at[t] !== moving) return 'Taken'; if (B.water && !S.up.offshore) return 'Needs Offshore accounts, in the Office'; if (k === 'hive' && B.nohive) return `No hives in ${B.name.toLowerCase()}`; return '';
+    const g = G(p), q = S.pl[p], T = g.tiles[t], B = bio(p, t); if (K[k].space && !PL[p].space) return 'Only works in space'; if (!q._own.has(T.plot)) return 'Not your land yet'; if (q.est[T.plot]) return 'That is a Combglomerate'; if (q._at[t] && q._at[t] !== moving) return 'Taken'; if (B.water && !S.up.offshore) return 'Water. Get the Offshore accounts permit first'; if (K[k].water && !B.water) return 'This one floats. It wants water'; if (K[k].flora && (B.water || B.nohive && !B.green)) return `Nothing grows in ${B.name.toLowerCase()}`; if (k === 'hive' && B.nohive) return `No hives in ${B.name.toLowerCase()}`; return '';
   }
   function add(p, k, t) { const b = { id: S.nid++, k, t }; if (k === 'hive') Object.assign(b, { f: .2, r: 0, m: 0, c: 0 }); if (K[k].makes) { b.i = pool(); b.o = SINK[K[k].makes[1]] ? null : pool(); } S.pl[p].b.push(b); return b; }
   const idle = p => [...S.pl[p].b, ...S.pl[p]._nest || []].forEach(x => { x._inc = x._out = 0; if (x.job) x.job = null; }) || (S.pl[p]._lines || []).forEach(l => { const Z = l.q && l.q.length && sink(p, l); if (Z) l.q.forEach(it => Z._inc += it.n); }); // every arm drops what it was doing
@@ -225,26 +252,30 @@ const SIM = (() => {
     craveUp() { const c = craveCost(); if (S.crave >= 6 || S.sci < c) return false; S.sci -= c; S.crave++; calc(); emit('crave', S.crave); return true; },
     craveDown() { if (!S.crave) return false; S.crave--; calc(); return true; },
     room(id) { if (S.hx[id] >= ROOM[id].max || !pay(roomCost(id))) return false; const a = stage(); S.hx[id]++; S.pl.forEach((q, p) => { if (!q.open) return; growHouse(p, stage() > 3 ? 7 : 3); rewire(p); }); emit('room', { id, stage: stage(), up: stage() > a }); return true; },
-    place(k, t, rot) { const p = S.cur; if (!unlocked(k)) return 'Own more land first'; const w = why(k, t); if (w) return w; if (!pay(kindCost(k))) return 'Not enough cash'; const f = foot(k, t, p, null, rot), b = add(p, k, t); if (f.length > 1) b.x = f.slice(1); rewire(p); emit('built', { p, b }); return b; },
+    place(k, t, rot) { const p = S.cur; if (!unlocked(k)) return `Needs a permit: ${permOf(k).name}`; const w = why(k, t); if (w) return w; if (!pay(kindCost(k))) return 'Not enough cash'; const f = foot(k, t, p, null, rot), b = add(p, K[k].as || k, t); if (f.length > 1) b.x = f.slice(1); rewire(p); emit('built', { p, b }); return b; },
+    permit(id) { if (S.perm[id] || !permOpen(id) || !pay(permCost(id))) return false; S.perm[id] = 1; if (PERM[id].tool) S.up[PERM[id].tool] = 1; calc(); S.pl.forEach((q, p) => q.open && rewire(p)); emit('permit', PERM[id]); return true; },
     line(a, b, at) { const p = S.cur, L = linePlan(a, b, at); if (typeof L === 'string') return L; if (!pay(L.cost)) return 'Not enough cash'; const l = { id: S.nid++, k: 'line', a, b, len: L.len, q: [], paid: L.cost }; if (byId(p, b).k === 'line') { l.at = L.at; S.st.merged++; } S.pl[p].b.push(l); rewire(p); emit('built', { p, b: l }); return l; },
     move(id, t, rot) { const p = S.cur, b = byId(p, id); if (!b) return 'Gone'; const w = why(b.k, t, p, b); if (w) return w; const f = foot(b.k, t, p, b, rot, cells(b).length) || foot(b.k, t, p, b, rot); b.t = t; if (f.length > 1) b.x = f.slice(1); else delete b.x; b.job = null; idle(p); rewire(p); for (const l of [...S.pl[p]._lines]) { if (!byId(p, l.a) || !byId(p, l.b)) continue; const A = byId(p, l.a), B = byId(p, l.b); l.len = B.k === 'line' ? joinLen(p, A, B, l.at) : apart(p, A, B); if (l.len > DATA.LINE_MAX) { S.cash += takeUp(p, l.id); rewire(p); } } rewire(p); emit('built', { p, b }); return b; },
     refund(p, b) { let v = b.k === 'line' ? b.paid === undefined ? kindCost('line', p, -1) * b.len * .7 : b.paid : kindCost(b.k, p, -1); if (b.up) for (const id in b.up) { const l = b.up[id]; for (let i = 0; i < l; i++) v += nodeCost(p, { ...b, up: { [id]: i } }, id); } return Math.floor(b.k === 'line' ? v : v * .7); },
     remove(id, p = S.cur) { const b = byId(p, id); if (!b || b.k === 'hq') return false; let v; if (b.k === 'line') v = takeUp(p, id); else { v = build.refund(p, b); S.pl[p]._lines.filter(l => l.a === id || l.b === id).forEach(l => { v += takeUp(p, l.id); }); S.pl[p].b = S.pl[p].b.filter(x => x !== b); } S.cash += v; idle(p); rewire(p); emit('sold', v); return true; },
     up(id, node, all) { const p = S.cur, b = byId(p, id); if (!b) return false; if (b.k === 'hq') { if (S.rb[node] >= 8 || !pay(nodeCost(p, b, node))) return false; S.rb[node]++; emit('up', { p, b }); return true; }
       const list = all ? S.pl[p].b.filter(x => x.k === b.k && (((x.up || {})[node]) || 0) <= (((b.up || {})[node]) || 0)).sort((x, y) => (x === b ? -1 : y === b ? 1 : 0)) : [b], done = []; let n = 0; for (const x of list) if (canUp(p, x, node) && pay(nodeCost(p, x, node))) { x.up = x.up || {}; x.up[node] = (x.up[node] || 0) + 1; n++; done.push(x); } if (n) { rewire(p); emit('up', { p, b, n, list: done }); } return n > 0; },
-    cellPlan(t) { // an arm in the middle, six useful neighbours round it. Without air one hive makes way for a greenhouse
-      const p = S.cur, g = G(p), dome = air(p).air < 1; if (why('grab', t)) return null; const free = g.nb[t].filter(j => !why('dock', j)); const hv = free.filter(j => !bio(p, j).nohive).sort((a, b) => { const s = x => { const B = bio(p, x); return B.fill * B.value; }; return s(b) - s(a); }).slice(0, dome ? 2 : 3), rest = free.filter(j => !hv.includes(j)); if (hv.length < 2 || rest.length < (dome ? 4 : 3)) return null; return [['grab', t], ...hv.map(j => ['hive', j]), ['evader', rest[0]], ['spin', rest[1]], ['dock', rest[2]], ...(dome ? [['glass', rest[3]]] : [])];
+    cellPlan(t, k = 'works') { // a plant, and round it everything it needs. Without air one place goes to a greenhouse
+      const p = S.cur, g = G(p), dome = air(p).air < 1, F = why(k, t) ? null : foot(k, t); if (!F) return null; const own = new Set(F), round = [...new Set(F.flatMap(c => g.nb[c]))].filter(j => !own.has(j)), free = round.filter(j => !why('dock', j)), out = [[k, t, F.slice(1)]], used = new Set(), N = K[k].needs;
+      const val = j => { const B = bio(p, j); return B.fill * B.value; }, hv = free.filter(j => !why('hive', j)).sort((a, b) => val(b) - val(a)), want = Math.max(0, (N.hive || 0) + (dome ? 0 : 1) - 0);
+      for (const x of Object.keys(N).filter(x => x !== 'hive').sort((a, b) => sizeOf(b) - sizeOf(a))) for (let i = 0; i < N[x]; i++) { let f = null, at; for (const j of [...free].reverse()) { if (used.has(j)) continue; if (sizeOf(x) === 1) { if (why(x, j)) continue; f = [j]; at = j; break; } for (let r = 0; r < 6 && !f; r++) { const c = foot(x, j, p, null, r); if (c && c.every(y => !used.has(y) && !own.has(y))) { f = c; at = j; } } if (f) break; } if (!f) return null; f.forEach(y => used.add(y)); out.push([x, at, f.slice(1)]); }
+      const hs = hv.filter(j => !used.has(j)).slice(0, want); if (hs.length < (N.hive || 0)) return null; hs.forEach(j => { used.add(j); out.push(['hive', j, []]); }); if (dome) { const j = free.find(j => !used.has(j)); if (j === undefined) return null; out.push(['glass', j, []]); } return out;
     },
-    cellKinds: () => air(S.cur).air < 1 ? ['grab', 'hive', 'hive', 'evader', 'spin', 'dock', 'glass'] : ['grab', 'hive', 'hive', 'hive', 'evader', 'spin', 'dock'],
+    cellKinds: (k = 'works') => [k, ...Object.entries(K[k].needs).flatMap(([x, n]) => Array(n + (x === 'hive' && air(S.cur).air >= 1 ? 1 : 0)).fill(x)), ...(air(S.cur).air < 1 ? ['glass'] : [])],
     cellCost(plan) { const n = {}; return plan.reduce((a, [k]) => { n[k] = (n[k] || 0) + 1; return a + kindCost(k, S.cur, n[k] - 1); }, 0); },
-    cell(t) { const plan = build.cellPlan(t); if (!plan) return 'Needs 6 free tiles round it'; if (!pay(build.cellCost(plan))) return 'Not enough cash'; plan.forEach(([k, j]) => add(S.cur, k, j)); S.st.cells++; rewire(S.cur); emit('cell', { t, plan }); return true; },
+    cell(t) { const plan = build.cellPlan(t); if (!plan) return 'Needs more free tiles round it'; if (!pay(build.cellCost(plan))) return 'Not enough cash'; plan.forEach(([k, j, x]) => { const b = add(S.cur, k, j); if (x && x.length) b.x = x; }); S.st.cells++; rewire(S.cur); emit('cell', { t, plan }); return true; },
     plot(i, p = S.cur) { if (S.pl[p]._own.has(i) || !forSale(p).includes(i) || !pay(plotCost(p, i))) return false; S.pl[p].own.push(i); rewire(p); emit('plot', { p, i }); return true; },
     plots(list, p = S.cur) { let n = 0; for (const i of list) if (build.plot(i, p)) n++; return n; }, // buy a swath of land in one go
     estates(budget = S.cash) { const p = S.cur, q = S.pl[p]; let n = 0; for (let k = 0; k < 400; k++) { let b = null; for (const i of q.own) { if (i === G(p).home || (q.est[i] || 0) >= DATA.ESTATE_MAX) continue; const has = q.b.some(x => x.t !== undefined && cells(x).some(c => G(p).tiles[c].plot === i)); if (!q.est[i] && has) continue; const c = estateCost(p, i); if (!b || c < b[0]) b = [c, i]; } if (!b || b[0] > budget || b[0] > S.cash) break; budget -= b[0]; if (!build.estate(b[1])) break; n++; } return n; }, // cheapest first, never over a plot you built on by hand
     cells(i) { let n = 0; const p = S.cur; for (const t of G(p).plots[i].tiles) { const pl = build.cellPlan(t); if (pl && S.cash >= build.cellCost(pl)) { if (build.cell(t) === true) n++; } } return n; },
     estate(i) { const p = S.cur, q = S.pl[p]; if (!q._own.has(i) || i === G(p).home || (q.est[i] || 0) >= DATA.ESTATE_MAX || !bulkOpen('estate')) return false; const c = estateCost(p, i); if (!pay(c)) return false; if (!q.est[i]) { const inside = q.b.filter(b => b.t !== undefined && cells(b).some(c => G(p).tiles[c].plot === i)); inside.forEach(b => build.remove(b.id, p)); q.est[i] = 1; } else q.est[i]++; rewire(p); emit('estate', { p, i }); return true; },
     planet(i) { if (S.pl[i].open || i && !ownsAll(i - 1) || !pay(PL[i].open)) return false; openPlanet(i); S.cur = i; calc(); emit('planet', i); return true; },
-    tool(id) { if (S.up[id] >= TOOL[id].max || !pay(toolCost(id))) return false; S.up[id]++; if (id in S.eq) S.eq[id] = S.up[id]; calc(); emit('tool', id); return true; },
+    tool(id) { if (TOOL[id].perm || S.up[id] >= TOOL[id].max || !pay(toolCost(id))) return false; S.up[id]++; if (id in S.eq) S.eq[id] = S.up[id]; calc(); emit('tool', id); return true; },
     deal(id) { const i = DATA.deals.findIndex(d => d.id === id), d = DATA.deals[i]; if (S.deals[id] || (i && !S.deals[DATA.deals[i - 1].id]) || !pay(d.cost)) return false; S.deals[id] = 1; calc(); emit('deal', d); return true; },
     ring() { if (!S.pl[3].open || S.comb >= DATA.comb.rings || !pay(combCost())) return false; S.comb++; calc(); emit('ring', S.comb); return true; },
     candle(id) { const c = candleCost(); if (S.wax < c) return false; S.wax -= c; S.st.candles++; addBuff(id, 90); if (DATA.candles.every(k => buff(k.id))) badge('s_mood'); emit('candle', id); return true; },
@@ -252,7 +283,7 @@ const SIM = (() => {
     beeLevel(id) { const c = beeLevelCost(id); if (S.bees[id] >= DATA.BEE_MAX || S.jelly < c) return false; S.jelly -= c; S.bees[id]++; calc(); emit('team'); return true; },
   };
   function canUp(p, b, id) { const n = NODE[b.k][id], l = (b.up && b.up[id]) || 0; if (!n || l >= n.max) return false; if (n.cap) return points(b) >= DATA.CAP_POINTS && !DATA.trees[b.k].cap.some(c => b.up && b.up[c.id]); return true; }
-  function openPlanet(i) { const q = S.pl[i], g = G(i); q.open = true; q.own = [g.home]; q.b = []; q.est = {}; q.terra = []; q._t = null; q._own = new Set(q.own); q._at = {}; const H = add(i, 'hq', g.hq), f = foot('hq', g.hq, i); if (f) H.x = f.slice(1); const hc = cells(H), near = reach(i, H, 2).filter(t => !BIO[g.tiles[t].b].nohive && g.tiles[t].plot === g.home), h = near.find(t => !hc.some(c => g.nb[c].includes(t))) || near[0]; const b = add(i, 'hive', h); b.r = 1; b.f = .5; if (PL[i].space) { const t = g.nb[h].find(t => !hc.includes(t) && g.tiles[t].plot === g.home && !hc.some(c => g.nb[c].includes(t))) || g.nb[h].find(t => !hc.includes(t)); add(i, 'glass', t); } rewire(i); }
+  function openPlanet(i) { const q = S.pl[i], g = G(i); q.open = true; q.own = [g.home]; q.b = []; q.est = {}; q.terra = []; q._t = null; q._own = new Set(q.own); q._at = {}; const H = add(i, 'hq', g.hq), f = foot('hq', g.hq, i); if (f) H.x = f.slice(1); const hc = cells(H), near = reach(i, H, 2).filter(t => !BIO[g.tiles[t].b].nohive && !BIO[g.tiles[t].b].water && g.tiles[t].plot === g.home), h = near.find(t => !hc.some(c => g.nb[c].includes(t))) || near[0]; const b = add(i, 'hive', h); b.r = 1; b.f = .5; if (PL[i].space) { const t = g.nb[h].find(t => !hc.includes(t) && g.tiles[t].plot === g.home && !hc.some(c => g.nb[c].includes(t))) || g.nb[h].find(t => !hc.includes(t)); add(i, 'glass', t); } rewire(i); }
 
   /* ---- hands ---- */
   /* ---- you carry what you pick: a few frames at a time, and far hives are a long walk ---- */
@@ -302,7 +333,7 @@ const SIM = (() => {
   function visitors(dt) {
     const hv = S.pl[S.cur]._hives || [], any = () => hv[Math.floor(Math.random() * hv.length)].id;
     if (S.st.sales >= 2) { if (R.gold) { R.gold.t += dt; if (R.gold.t > 14) { if (S.up.net) goldCatch(); else { R.gold = null; T.gold = (80 + Math.random() * 70) / M.gold; } } } else if ((T.gold -= dt) <= 0) { R.gold = { t: 0, seed: Math.random() }; emit('goldHere'); } }
-    if (hv.length && count('hive') >= 5) { if (R.bear) { if (R.bear.p !== S.cur) R.bear = null; else if (R.bear.gone && (R.bear.out = (R.bear.out || 0) + dt) > 5) R.bear = null; } else if ((T.bear -= dt) <= 0) { R.bear = { p: S.cur, id: any(), hp: 5, gone: null }; emit('bearHere'); } }
+    if (hv.length && count('hive') >= 5) { if (R.bear) { if (R.bear.p !== S.cur) R.bear = null; else if (R.bear.gone && (R.bear.out = (R.bear.out || 0) + dt) > 5) R.bear = null; else if (!R.bear.gone && count('bearm')) { const h = byId(S.cur, R.bear.id), a = h && S.pl[S.cur].b.find(b => b.k === 'bearm' && covers(S.cur, b, stat(S.cur, b).range, h)); R.bear.age = (R.bear.age || 0) + dt; if (a && R.bear.age > 3.6) { /* the bear walks up first */ a._hug = S.t; if ((R.bear.arm = (R.bear.arm || 0) + dt) > .8) { R.bear.arm = 0; emit('hug', { p: S.cur, a, h }); bearHit(); } } } } else if ((T.bear -= dt) <= 0) { R.bear = { p: S.cur, id: any(), hp: 5, gone: null }; emit('bearHere'); } }
   }
 
   /* ---- time ---- */
@@ -312,7 +343,7 @@ const SIM = (() => {
     if (jellyCool > 0) jellyCool -= dt;
     S.pl.forEach((q, p) => { if (!q.open) return;
       for (const h of q._hives) { if (h.c > 0) h.c -= dt; if (h.d > 0) h.d -= dt; h.m = Math.max(0, (h.m || 0) - dt * .035); const max = stat(p, h).cap; if (h.r < max) { h.f += hiveRate(p, h) * dt; if (h.f >= 1) { const n = Math.min(max - h.r, Math.floor(h.f)); h.r += n; h.f = h.r >= max ? 0 : h.f - n; } } }
-      for (const b of q._make) tickMake(p, b, dt); for (const a of q._arms) tickArm(p, a, dt); for (const l of q._lines) tickLine(p, l, dt); for (const b of q._labs) S.sci += labRate(p, b) * dt;
+      for (const b of q._make) tickMake(p, b, dt); for (const b of q._plants) tickPlant(p, b, dt); for (const a of q._arms) tickArm(p, a, dt); for (const l of q._lines) tickLine(p, l, dt); for (const b of q._labs) S.sci += labRate(p, b) * dt;
       if (!q._est || slow === 0) q._est = Object.keys(q.est).reduce((a, i) => a + estateRate(p, i), 0); if (q._est) { earn(q._est * dt); got += q._est * dt; q._ef = (q._ef || 0) + dt * Object.keys(q.est).length * .8; if (q._ef > 1) { const n = Math.floor(q._ef); q._ef -= n; frames(n); S.wax += n * .1; } if (PL[p].space) estatesGrow(p, dt); }
     });
     if (S.hx.cafe && (cafeT += dt) >= 60) { cafeT = 0; jelly(1); }
@@ -329,14 +360,26 @@ const SIM = (() => {
   }
   function goalDone(g) { S.goal++; const r = g.r; if (r.cash) earn(r.cash); if (r.wax) S.wax += r.wax; if (r.jelly) S.jelly += r.jelly; if (g.gift && g.gift.jelly && S.jelly < g.gift.jelly) S.jelly = g.gift.jelly; emit('goal', { g, r }); }
   function away(secs) { deliver(); const real = Math.min(secs, 8 * 3600), v = (S.rate || 0) * real * (real < 90 ? 1 : M.away); earn(v); S.pl.forEach((q, p) => q.open && q._hives.forEach(h => { h.r = Math.min(stat(p, h).cap, h.r + Math.floor(hiveRate(p, h) * real)); h.m = 0; })); return { secs, cash: v }; }
-  function load(o) {
-    const old = o && o.ver === 2 && !o.eq; S = Object.assign(fresh(), o && o.ver === 2 ? o : {}); if (old) { S.eq.blade = (o.up || {}).blade || 0; if (o.st && o.st.spun > 0) S.up = Object.assign({}, S.up, { spinner: 1 }); } for (const k of ['cel', 'hands', 'eq', 'up', 'rb', 'mk', 'st', 'set', 'order', 'deals', 'hx', 'forms']) S[k] = Object.assign(fresh()[k], S[k]); while (S.pl.length < PL.length) S.pl.push({ open: false, own: [], b: [], est: {}, terra: [] }); S.pl.forEach(q => { q.terra = q.terra || []; }); if (o && o.ver === 2 && !o.gv && o.goal >= 7) S.goal += o.goal >= 10 && o.goal < 19 ? 2 : 1; /* goals for buckets and a Beeline came in, the dance went out */ if (S.mk.pos) S.cash += S.mk.pos.s; delete S.mk.pos; /* bets are gone: here is your stake back */ if (S.hx.silo) S.hx.cellar = Math.min(8, S.hx.cellar + S.hx.silo); delete S.hx.silo; if (S.cel.n > 0) { S.tank.n += S.cel.n; S.tank.v += S.cel.v; } S.cel = { hold: !!S.cel.hold }; /* the cellar and the jars are one store now */ deliver();
+  function load(o) { movedIn = null;
+    const old = o && o.ver === 2 && !o.eq; S = Object.assign(fresh(), o && o.ver === 2 ? o : {}); if (old) { S.eq.blade = (o.up || {}).blade || 0; if (o.st && o.st.spun > 0) S.up = Object.assign({}, S.up, { spinner: 1 }); } for (const k of ['cel', 'hands', 'eq', 'up', 'rb', 'mk', 'st', 'set', 'order', 'deals', 'hx', 'forms', 'perm', 'jars']) S[k] = Object.assign(fresh()[k], S[k]); while (S.pl.length < PL.length) S.pl.push({ open: false, own: [], b: [], est: {}, terra: [] }); S.pl.forEach(q => { q.terra = q.terra || []; }); if (o && o.ver === 2 && !o.gv && o.goal >= 7) S.goal += o.goal >= 10 && o.goal < 19 ? 2 : 1; /* goals for buckets and a Beeline came in, the dance went out */ if (S.mk.pos) S.cash += S.mk.pos.s; delete S.mk.pos; /* bets are gone: here is your stake back */ if (S.hx.silo) S.hx.cellar = Math.min(8, S.hx.cellar + S.hx.silo); delete S.hx.silo; if (S.cel.n > 0) { S.tank.n += S.cel.n; S.tank.v += S.cel.v; } S.cel = { hold: !!S.cel.hold }; /* the cellar and the jars are one store now */ deliver(); if (!o || !o.pv) moveIn(o);
     if (S.held) { S.rack.n++; S.rack.v += S.held.v; S.held = null; } if (!S.pl[0].open) openPlanet(0); S.pl.forEach((q, p) => { if (q.open) { q.b.forEach(b => { b.job = null; }); rewire(p); idle(p); growHouse(p, 3); } }); R.gold = R.bear = R.hear = null; R.rate = S.rate || 0; acc = { scrape: 0, spin: 0, sell: 0, bio: 0 }; crankAt = 0; calc(); return S;
+  }
+  /* saves from before permits: keep every building you could already build, turn each arm with a line round it into a Honeyworks, and hand the pipes back */
+  const WAS = { cabin: 0, grab: 0, evader: 0, spin: 0, dock: 0, line: 1, solar: 2, works: 2, cell: 5, smoke: 2, push: 3, long: 4, lab: 4, sign: 6, drone: 8, heat: 10, clover: 5 }; let movedIn = null;
+  function moveIn(o) {
+    S.pv = 1; movedIn = null; if (!o || o.ver !== 2 || !S.pl[0].open) return; const plots = plotsOwned(), had = new Set(S.pl.flatMap(q => q.b.map(b => b.k))), on = id => { for (let x = PERM[id]; x; x = PERM[x.need]) S.perm[x.id] = 1; };
+    if (S.goal >= 7 || had.has('grab')) for (const x of DATA.permits) if (x.gives.some(k => had.has(k) || k in WAS && plots >= WAS[k])) on(x.id); if (had.has('line') || S.goal > 12) on('pipes'); if (S.up.offshore) on('sea');
+    const R0 = { works: 0, added: 0, cash: 0 }; S.pl.forEach((q, p) => { if (!q.open) return; q.b.forEach(b => { b.job = null; });
+      q.b = q.b.filter(b => { if (b.k !== 'line') return true; R0.cash += build.refund(p, b); for (const it of b.q || []) if (it.ty !== 'ice') { const d = it.ty === 'frame' ? S.rack : it.ty === 'comb' ? S.combs : S.tank; d.n += it.n; d.v += it.v; } return false; }); rewire(p);
+      const cur = S.cur; S.cur = p; for (const a of q.b.filter(b => b.k === 'grab' || b.k === 'long')) { const near = beside(p, a, 1), n = k => near.filter(b => b.k === k).length; if (n('evader') + n('spin') < 1 || n('hive') + n('evader') + n('spin') < 2 || near.some(b => b.k === 'ice' || b.k === 'terra' || b.k === 'lift')) continue;
+        const need = lacking('works', near).flatMap(([k, m]) => Array(m).fill(k)), free = G(p).nb[a.t].filter(t => !q._at[t]), put = []; for (const k of need) { const i = free.findIndex(t => !why(k, t)); if (i < 0) break; put.push([k, free.splice(i, 1)[0]]); } if (put.length < need.length) continue;
+        if (a.up) { for (const id in a.up) for (let i = 0; i < a.up[id]; i++) R0.cash += nodeCost(p, { ...a, up: { [id]: i } }, id); } a.k = 'works'; delete a.up; delete a.p; delete a.last; a.i = pool(); a.o = null; put.forEach(([k, t]) => { add(p, k, t); R0.added++; }); R0.works++; rewire(p); } S.cur = cur; });
+    S.cash += R0.cash; if (R0.works || R0.cash) movedIn = R0;
   }
   const save = () => JSON.stringify(S, (k, v) => k[0] === '_' ? undefined : v);
   load();
   return { get S() { return S; }, get M() { return M; }, G, R, T, on, emit, BEE, TOOL, NODE, fresh, load, save, tick, away, calc, buff, inSeason, count, plotsOwned, estates, biomesUsed, bestTree, points, placesOpen, storeCap, storeRoom, storeFull, goodPrice, hasDrum, byHand, press, spaceOpen, teamSize, effOf, demand, marketOpen, schemeCost, bribeCost, scheme, bribe, at, byId,
-    stat, frameValue, hiveRate, makeRate, armSecs, flyTrips, chargeSecs, room, outType, estateRate, estateCost, kindCost, nodeCost, plotCost, toolCost, candleCost, combCost, beeCost, beeLevelCost, breedCost, forSale, ownsAll, unlocked, bulkOpen, why, foot, cells, reach, covers, sizeOf, canUp, build, pull, smoke, takeFrame, handScraped, drum, crank, get crankAt() { return crankAt; }, get spinAt() { return S.rb.spin ? acc.spin % 1 : crankAt * Math.min(drum().cap, Math.floor(S.combs.n)) % 1; },
+    stat, frameValue, hiveRate, makeRate, armSecs, flyTrips, chargeSecs, room, outType, estateRate, estateCost, kindCost, nodeCost, plotCost, toolCost, candleCost, combCost, beeCost, beeLevelCost, breedCost, forSale, ownsAll, unlocked, bulkOpen, why, foot, cells, reach, covers, sizeOf, canUp, permOf, permOpen, permCost, running, lacking, beside, hurry, honeyOf, get movedIn() { return movedIn; }, build, pull, smoke, takeFrame, handScraped, drum, crank, get crankAt() { return crankAt; }, get spinAt() { return S.rb.spin ? acc.spin % 1 : crankAt * Math.min(drum().cap, Math.floor(S.combs.n)) % 1; },
     rackCount: () => S.rack.n, handCap, handsFree, visit, deliver, linePlan, lineRay, lineLoad, lineFull, lineRate, sink, accepts, rackMax, FORM, formCost, craveCost, sciRate, labRate, fine, answer, rooms, stage, roomCost, bio, alive, green, greenest, air, terraform, dead, sell, tankWorth, robotRate, bionicPace, bionicRate, set inside(v) { inside = v; }, toggleTeam, breed, pairKey, childOf, badge, jelly, earn, goldCatch, bearHit, bearEats };
 })();
 function fmt(n) {

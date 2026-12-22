@@ -19,9 +19,12 @@ No build step. Serve this folder and open it:
 - **Four buttons:** House, Market, Upgrades and Build. Badges sit at the top, next to Settings.
 - **Upgrades:** one panel with tabs: the tools you hold, rooms and robots for the house, bees, the lab, and research and acquisitions for the company. The honey spinner has nine levels, and each one looks different.
 - **Arms and drones:** arms are short but never stop. Drones fly further, then sit on the pad to charge; solar panels in reach charge them twice as fast.
-- **Beelines:** belts from hive to house. They have a top speed, fill up, merge into each other, and give a full refund when taken up.
+- **Beelines:** hives, machines and factories lay and remove their own pipes. Nothing to place by hand.
 - **Your frame and theirs:** the frame in front is always yours. Honey House robots work their own line behind it. A bionic arm takes over your blade when you let go.
-- **Automation:** hive → arm → Wax Evader → Spin Doctor → Sales Dock. Arms only reach nearby tiles; Beelines, long arms and drones cover distance. Every building has its own upgrade tree with a choice of final form.
+- **Factories:** a factory only opens when the buildings it needs touch it, for example Honeyworks: two hives, a Wax Evader and a Spin Doctor. The ladder runs from the Honey Cabin to the Fulfilment Hive. *Look inside* shows those same machines at work, with their real queues; tap one to hurry it.
+- **Permits:** locked buildings show in the build bar with the reason you have to pay. After the shared trunk there are two paths: Extraction (bigger and faster) and Nature (flowers and trees, each with its own honey).
+- **Bear Arms:** hug raiding bears until they leave.
+- **Old saves:** farms from before the factories are converted on load. The original is kept in the browser under `humdinger2-before`.
 - **Space on the ground:** hives take one hexagon; labs, billboards, drone nests and elevators take two to seven. R turns them.
 - **Land:** each planet is a generated hex globe. Biomes trade off hive speed, honey price, machine speed and arm reach. Own every plot to unlock the next rocket.
 - **At scale:** Cookie cutter stamps whole cells, Combglomerates pave whole plots, and one button develops everything you own.
@@ -45,6 +48,8 @@ iPhone Safari only allows full screen for video, so the game is set up as a Home
 | `js/post.js` | Contact shadows, glow and colour finish |
 | `js/view.js` | Planets, camera, arms, bees |
 | `js/house.js` | The bench: wax, the flowing honey sheet, squeegee, spinner |
+| `js/plants.js` | Factory, flower and tree models |
+| `js/inside.js` | The cut-away view inside a factory |
 | `js/ui.js`, `js/main.js` | Menus, input, saving |
 | `tools/balance.cjs` | A bot that plays and prints the pacing: `node tools/balance.cjs 3` |
 
