@@ -256,13 +256,18 @@ const SIM = (() => {
 
   /* ---- hands ---- */
   /* ---- you carry what you pick: a few frames at a time, and far hives are a long walk ---- */
-  const handCap = () => 4 * (1 + S.up.barrow), WALK = .8, walkSecs = () => WALK * S.hands.d, handsFree = () => S.hands.n < handCap();
-  function deliver() { const H = S.hands; if (!H.n) return; const n = H.n; S.rack.n += n; S.rack.v += H.v; S.rack.p = H.p; H.n = H.v = H.t = 0; emit('home', { n, p: H.p }); }
-  function carry(dt) { const H = S.hands; if (!H.n) return; H.t -= dt; if (!H.off && H.t <= walkSecs()) { H.off = true; emit('leave', walkSecs()); } if (H.t <= 0) deliver(); }
+  const handCap = () => 4 * (1 + S.up.barrow), WALK = .8, STROLL = .24, walkSecs = () => WALK * S.hands.d, handsFree = () => S.hands.n < handCap();
+  function deliver() { const H = S.hands; H.at = H.go = 0; if (!H.n) return; const n = H.n; S.rack.n += n; S.rack.v += H.v; S.rack.p = H.p; H.n = H.v = H.t = 0; emit('home', { n, p: H.p }); }
+  function carry(dt) { const H = S.hands; if (H.go > 0) H.go = Math.max(0, H.go - dt); if (!H.n) return; H.t -= dt; if (!H.off && H.t <= walkSecs()) { H.off = true; emit('leave', walkSecs()); } if (H.t <= 0) deliver(); }
+  /* you go to the hive that was tapped, from wherever you are. What you carry comes along, and goes home from there */
+  function visit(id) {
+    const p = S.cur, h = byId(p, id), H = S.hands, hq = S.pl[p].b.find(b => b.k === 'hq'); if (!h || !hq) return; if (H.at !== h.id || H.on !== p) { const a = H.on === p && H.at && byId(p, H.at) || hq; H.go = (H.on === p && H.go || 0) + STROLL * Math.min(12, apart(p, a, h)) + (H.n > 1 ? .6 : 0); H.at = h.id; H.on = p; }
+    H.d = Math.max(1, Math.min(12, apart(p, h, hq))); H.off = false; H.t = walkSecs() + H.go + .4 + Math.min(.5, .12 * H.n); emit('visit', h);
+  }
   function pull(id) {
-    const p = S.cur, h = byId(p, id), H = S.hands; if (!h || h.r < 1) return false; if (H.n && H.p !== p) deliver(); if (S.rack.n + H.n >= rackMax()) { emit('full'); return false; } if (!handsFree()) { emit('hands', H.n); return false; }
-    if (h.m >= 1 && !M.calm && !(h.c > 0)) { S.st.stung++; h.m = .7; S.art = Math.max(0, S.art - 1); calc(); emit('sting', h); return false; }
-    const it = take(p, h, 1), hq = S.pl[p].b.find(b => b.k === 'hq'); H.n++; H.v += it.v; H.p = p; H.d = Math.max(1, Math.min(12, hq ? apart(p, h, hq) : 1)); H.off = false; H.t = walkSecs() + (handsFree() ? .8 : .25);
+    const p = S.cur, h = byId(p, id), H = S.hands; if (!h || h.r < 1) return false; if (H.n && H.p !== p) deliver(); if (S.rack.n + H.n >= rackMax()) { if (!H.n) visit(id); emit('full'); return false; } if (!handsFree()) { emit('hands', H.n); return false; }
+    if (h.m >= 1 && !M.calm && !(h.c > 0)) { S.st.stung++; h.m = .7; S.art = Math.max(0, S.art - 1); calc(); visit(id); emit('sting', h); return false; }
+    const it = take(p, h, 1); H.n++; H.v += it.v; H.p = p; visit(id);
     if (!M.calm && !(h.c > 0)) h.m = Math.min(1, h.m + .34 * (G(p).tiles[h.t].b === 'swamp' ? 1.5 : 1)); if (inSeason('winter')) S.st.snow++; emit('pull', h); return true;
   }
   function smoke(id, dt) { const h = byId(S.cur, id); if (!h) return; h.m = Math.max(0, h.m - dt * 1.6); if (h.m === 0 && !(h.c > 20)) { if (!(h.c > 1)) { S.st.smoked++; emit('calm', h); } h.c = 30; h.cp = 1; } }
@@ -332,7 +337,7 @@ const SIM = (() => {
   load();
   return { get S() { return S; }, get M() { return M; }, G, R, T, on, emit, BEE, TOOL, NODE, fresh, load, save, tick, away, calc, buff, inSeason, count, plotsOwned, estates, biomesUsed, bestTree, points, placesOpen, storeCap, storeRoom, storeFull, goodPrice, hasDrum, byHand, press, spaceOpen, teamSize, effOf, demand, marketOpen, schemeCost, bribeCost, scheme, bribe, at, byId,
     stat, frameValue, hiveRate, makeRate, armSecs, flyTrips, chargeSecs, room, outType, estateRate, estateCost, kindCost, nodeCost, plotCost, toolCost, candleCost, combCost, beeCost, beeLevelCost, breedCost, forSale, ownsAll, unlocked, bulkOpen, why, foot, cells, reach, covers, sizeOf, canUp, build, pull, smoke, takeFrame, handScraped, drum, crank, get crankAt() { return crankAt; }, get spinAt() { return S.rb.spin ? acc.spin % 1 : crankAt * Math.min(drum().cap, Math.floor(S.combs.n)) % 1; },
-    rackCount: () => S.rack.n, handCap, handsFree, deliver, linePlan, lineRay, lineLoad, lineFull, lineRate, sink, accepts, rackMax, FORM, formCost, craveCost, sciRate, labRate, fine, answer, rooms, stage, roomCost, bio, alive, green, greenest, air, terraform, dead, sell, tankWorth, robotRate, bionicPace, bionicRate, set inside(v) { inside = v; }, toggleTeam, breed, pairKey, childOf, badge, jelly, earn, goldCatch, bearHit, bearEats };
+    rackCount: () => S.rack.n, handCap, handsFree, visit, deliver, linePlan, lineRay, lineLoad, lineFull, lineRate, sink, accepts, rackMax, FORM, formCost, craveCost, sciRate, labRate, fine, answer, rooms, stage, roomCost, bio, alive, green, greenest, air, terraform, dead, sell, tankWorth, robotRate, bionicPace, bionicRate, set inside(v) { inside = v; }, toggleTeam, breed, pairKey, childOf, badge, jelly, earn, goldCatch, bearHit, bearEats };
 })();
 function fmt(n) {
   if (!isFinite(n)) return '0'; if (n < 1000) return n < 10 && n % 1 ? n.toFixed(1) : String(Math.floor(n));
