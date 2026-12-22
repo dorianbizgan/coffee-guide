@@ -7,7 +7,10 @@ const HOUSE = (() => {
   let F, cells = [], comb, honey, wax, mask, mctx, mtex, blade, bladeTier = -1, curl, curlR = 0, curlDist = 0, loose = [], curlGeos, crumbs, drops, runs = [], runM, coins, finds;
   let drum, basket, crankG, motor, level, stream, jar, jarHoney, jars, rackM, arms = [], drone, room, light, narrow = false, FP = V3(-1.6, 2.0, 0), DP = V3(2.35, 0, .1), JP = V3(3.0, 0, 1.45), label;
   let cur = null, state = 'empty', st = 0, press = null, last = null, dir = V3(1, 0, 0), hover = V3(.9, -.6, 0), idle = 9, combo = 0, comboT = 0, strokes = 0, left = 0, found = 0, speed = 0, auto = { u: 0, rest: 1 }, omega = 0, spinA = 0, flow = 0, fast = 0, wheel = null, sellPop = 0, droneT = 1, lvl = 0, jlvl = 0, key = false, keyU = 0, best = 0, foc = 'all', held = null, wantT = 0, wantF = 'all', asp = 1.4; const cp = V3(0, 3, 14), cl = V3(0, 2, 0);
-  const api = { scene, cam, onCombo: null, onDone: null, onFind: null, onNeed: null, get combo() { return combo; }, get cur() { return cur; }, get focus() { return foc; }, setFocus(k) { held = k; foc = wantF = k; }, get state() { return state; }, get progress() { return cur ? 1 - left / cells.length : 0; } };
+  const api = { scene, cam, onCombo: null, onDone: null, onFind: null, onNeed: null, get combo() { return combo; }, get armPos() { return arms[0] && arms[0].pos; }, get cur() { return cur; }, get focus() { return foc; }, get flowing() { return state === 'squeeze' ? 1 - vol / vol0 : 0; }, setFocus(k) { if (k === 'drum' && SIM.byHand()) k = 'frame'; held = k; if (k) foc = wantF = k; }, get state() { return state; }, get progress() { return cur ? 1 - left / cells.length : 0; } };
+  /* the honey on the comb: a sheet of thick liquid on a grid. Each spot holds a depth. It creeps down at a speed that grows with
+     depth squared, evens out sideways, clings as a thin film, and the squeegee piles up whatever it meets in front of the rubber. */
+  const NX = 100, NY = 58, GX = W / NX, GY = H / NY, FILM = .0045, SP = 15; let fl = new Float32Array(NX * NY), fq = new Float32Array(NX * NY), sheet, funnel, slope = [], ropes, spout = new Float32Array(SP), rate = new Float32Array(SP), vol = 0, vol0 = 1, sqTier = -1, pushed = 0, bow = 0, hand0 = null, FY = 2.35;
   const waxTex = {}, q = new THREE.Quaternion(), O = new THREE.Object3D();
 
   function init() {
@@ -25,6 +28,10 @@ const HOUSE = (() => {
     const drop = new THREE.SphereGeometry(A * .93, 24, 12), dp = drop.attributes.position; // a dome that fills its hexagon
     for (let i = 0; i < dp.count; i++) { const x = dp.getX(i), y = dp.getY(i), a = Math.atan2(x, y), f = Math.cos(Math.PI / 6) / Math.cos(((a % (TAU / 6)) + TAU / 6) % (TAU / 6) - Math.PI / 6), z = dp.getZ(i) / (A * .93), k = Math.hypot(x, y) / (A * .93), r = Math.pow(k, .55) * A * .93 / Math.max(k * A * .93, 1e-6); dp.setXYZ(i, x * r * f, y * r * f, z * A * .42); } drop.computeVertexNormals(); honey = new THREE.InstancedMesh(drop, MAT.honey, cells.length); honey.receiveShadow = true;
     cells.forEach((k, i) => { O.position.set(k.x, k.y, 0); O.rotation.set(0, 0, 0); O.scale.set(1, 1, 1); O.updateMatrix(); comb.setMatrixAt(i, O.matrix); }); F.add(comb, honey); finds = new THREE.Group(); F.add(finds);
+    // the honey sheet, and the funnel it runs into
+    { const g = new THREE.PlaneGeometry(W, H, NX - 1, NY - 1); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(NX * NY * 3), 3)); const m = MAT.honey.clone(); m.vertexColors = true; m.opacity = 1; m.transparent = false; m.roughness = .1; m.emissiveIntensity = .1; m.envMapIntensity = .8; sheet = new THREE.Mesh(g, m); sheet.visible = false; sheet.receiveShadow = true; sheet.frustumCulled = false; F.add(sheet); }
+    { funnel = new THREE.Group(); const f = new Build(), a = Math.atan2(.3, 2.1), st = '#dfe3ec'; for (const k of [-1, 1]) { f.rbox(2.14, .05, .74, .02, st, k * 1.13, -.15, 0, 0, 0, k * a); f.rbox(2.14, .2, .05, .02, st, k * 1.13, -.07, -.36, 0, 0, k * a); f.rbox(.05, .24, .74, .02, st, k * 2.19, .06, 0); } f.cyl(.13, .085, .26, 24, st, 0, -.4, 0); f.tor(.13, .022, '#ffffff', 0, -.29, 0, Math.PI / 2); for (const k of [-1, 1]) f.box(.05, 1.1, .05, '#8b8494', k * 1.9, .42, -.34); funnel.add(f.mesh(MAT.metal)); for (const k of [-1, 1]) { const h = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 12, 0, TAU, 0, Math.PI / 2), MAT.honey); h.position.set(k * 1.05, -.12, 0); h.rotation.z = k * a; h.userData.k = 0; funnel.add(h); slope.push(h); } scene.add(funnel); }
+    ropes = new THREE.InstancedMesh(new THREE.CylinderGeometry(.8, 1, 1, 14, 1), MAT.honey, SP * 2); ropes.frustumCulled = false; ropes.count = 0; scene.add(ropes);
     // the wax sheet
     mask = document.createElement('canvas'); mask.width = MW; mask.height = MH; mctx = mask.getContext('2d', { willReadFrequently: false }); mtex = new THREE.CanvasTexture(mask); mtex.generateMipmaps = false; mtex.minFilter = THREE.LinearFilter;
     wax = new THREE.Mesh(new THREE.PlaneGeometry(W, H, 168, 98), new THREE.MeshStandardMaterial({ envMap: MAT.env, envMapIntensity: .45, roughness: .62, displacementMap: mtex, displacementScale: .15, displacementBias: .03, bumpMap: mtex, bumpScale: 2.2, alphaMap: mtex, alphaTest: .3, side: THREE.DoubleSide })); wax.receiveShadow = true; F.add(wax);
@@ -78,21 +85,53 @@ const HOUSE = (() => {
   function layout(aspect) {
     const n = aspect < 1.12; if (n !== narrow) { narrow = n; roomKey = ''; }
     FP.set(n ? 0 : -1.62, n ? 3.72 : 2.35, 0); DP.set(n ? -1.25 : 2.3, 0, n ? .75 : 0); JP.set(n ? 1.15 : 3.7, 0, n ? 1.7 : 1.5); if (n) JP.set(-1.25, 0, 2.05); else JP.set(2.3, 0, 1.38);
-    drum.position.copy(DP); jar.position.copy(JP); drum.scale.setScalar(n ? .92 : 1); jar.scale.setScalar(.78);
+    hand0 = null; bench(true); drum.position.copy(DP); drum.scale.setScalar(n ? .92 : 1); jar.scale.setScalar(.78);
 asp = aspect; cam.aspect = aspect; cam.updateProjectionMatrix(); look(1); setPlace(cur ? cur.p : SIM.S.cur);
   }
 
+  /* the jar stands under the drum, or under the funnel while honey is pushed by hand */
+  function bench(snap, dt = 0) {
+    const h = SIM.byHand(), n = narrow; if (h !== hand0) { hand0 = h; if (h) JP.set(FP.x, 0, 0); else if (n) JP.set(-1.25, 0, 2.05); else JP.set(2.3, 0, 1.38); }
+    FY = n ? 3.72 : h ? 2.82 : 2.35; FP.y = snap ? FY : damp(FP.y, FY, 6, dt); if (snap) jar.position.copy(JP); else jar.position.lerp(JP, 1 - Math.exp(-dt * 7)); drum.visible = SIM.hasDrum(); funnel.visible = h; funnel.position.set(FP.x, FP.y - H / 2 - .3, 0);
+  }
+
+  /* ---- honey by hand ---- */
+  const sqW = () => W * DATA.squeegees[Math.min(SIM.S.up.sq, SIM.S.eq.sq)].w;
+  function pour() { // fill the comb: a dome of honey in every cell
+    fl.fill(0); vol0 = 0; for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) { const x = (i + .5) * GX - W / 2, y = H / 2 - (j + .5) * GY; let d = 9; for (const k of cells) { const q = (k.x - x) ** 2 + (k.y - y) ** 2; if (q < d) d = q; } const v = d < A * A * 1.1 ? .034 + .034 * Math.max(0, 1 - d / (A * A)) + Math.random() * .004 : .012; fl[j * NX + i] = v; vol0 += v; } vol = vol0; spout.fill(0); rate.fill(0); pushed = 0; bow = 0; runs = []; sheet.material.color.copy(MAT.honey.color); sheet.material.emissive.copy(MAT.honey.emissive);
+  }
+  function fall(i, v) { spout[Math.min(SP - 1, Math.floor(i / NX * SP))] += v; vol -= v; }
+  function wipe(a, b) { // drag the rubber from a to b
+    const dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy); if (L < .004) return 0; const ux = dx / L, uy = dy / L; dir.x = lerp(dir.x, ux, Math.min(1, L * 5)); dir.y = lerp(dir.y, uy, Math.min(1, L * 5)); if (dir.x * ux + dir.y * uy < -.2) dir.set(ux, uy, 0); dir.normalize();
+    const w = sqW(), nx = -dir.y, ny = dir.x, n = Math.ceil(L / (GY * .8)), m = Math.ceil(w / (GX * .62)); let got = 0;
+    for (let s = 1; s <= n; s++) { const px = a.x + dx * s / n, py = a.y + dy * s / n; for (let k = 0; k <= m; k++) { const o = (k / m - .5) * w, x = px + nx * o, y = py + ny * o; for (let back = 0; back < (s === 1 ? 6 : 2); back++) { const i = Math.floor((x - dir.x * GX * back + W / 2) / GX), j = Math.floor((H / 2 - y + dir.y * GY * back) / GY); if (i < 0 || j < 0 || i >= NX || j >= NY) continue; const c = j * NX + i, t = fl[c] - FILM; if (t <= 0) continue; fl[c] = FILM; got += t; const I = clamp(Math.floor((x + dir.x * GX * 1.7 + W / 2) / GX), 0, NX - 1), J = Math.floor((H / 2 - y - dir.y * GY * 1.7) / GY); if (J >= NY) fall(I, t); else fl[Math.max(0, J) * NX + I] += t; } } }
+    bow = Math.max(bow, Math.min(1, got * 1.6)); pushed += got; return L;
+  }
+  function creep(dt) { // gravity and levelling, on the whole sheet
+    const g = 15 * dt / GY, d = 9 * dt / (GX * GX); fq.set(fl);
+    for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) { const c = j * NX + i, h = fl[c]; if (h > FILM) { const f = Math.min((h - FILM * .8) * .24, g * h * h * h); fq[c] -= f; if (j < NY - 1) fq[c + NX] += f; else fall(i, f); }
+      if (i < NX - 1) { const e = fl[c + 1], a = (h + e) * .5, f = (h - e) * Math.min(.2, d * a * a * a); fq[c] -= f; fq[c + 1] += f; } if (j < NY - 1) { const e = fl[c + NX], a = (h + e) * .5, f = (h - e) * Math.min(.2, d * a * a * a); fq[c] -= f; fq[c + NX] += f; } }
+    const t = fl; fl = fq; fq = t;
+  }
+  function skin() { // depth to surface: thin honey sits down inside the cells, thick honey covers them
+    const P = sheet.geometry.attributes.position, N = sheet.geometry.attributes.normal, C = sheet.geometry.attributes.color, z = h => h < .022 ? -.045 + h * 5.4 : .062 + (h - .022) * 1.15; for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) { const c = j * NX + i, l = i ? fl[c - 1] : fl[c], r = i < NX - 1 ? fl[c + 1] : fl[c], u = j ? fl[c - NX] : fl[c], v = j < NY - 1 ? fl[c + NX] : fl[c], h = (fl[c] * 2 + l + r + u + v) / 6; P.array[c * 3 + 2] = z(h); const nx = (z(l) - z(r)) / (2 * GX), ny = (z(v) - z(u)) / (2 * GY), k = 1 / Math.hypot(nx, ny, 1); N.array[c * 3] = nx * k; N.array[c * 3 + 1] = ny * k; N.array[c * 3 + 2] = k; const q = clamp(h / .22); C.array[c * 3] = .86 - .3 * q; C.array[c * 3 + 1] = .7 - .46 * q; C.array[c * 3 + 2] = .5 - .46 * q; } P.needsUpdate = N.needsUpdate = C.needsUpdate = true;
+  }
+  function drip(dt, t) { // ropes from the frame to the funnel, then down the slopes to the spout
+    let n = 0, all = 0; const y0 = FP.y - H / 2 - .2, half = [0, 0]; for (let i = 0; i < SP; i++) { const out = spout[i] * (1 - Math.exp(-dt * 9)); spout[i] -= out; rate[i] = damp(rate[i], out / Math.max(dt, .001), 9, dt); all += rate[i]; const x = ((i + .5) / SP - .5) * W; half[x < 0 ? 0 : 1] += rate[i]; if (rate[i] < .035) continue; const r = Math.min(.085, .014 + Math.sqrt(rate[i]) * .021), y1 = funnel.position.y - .27 + Math.abs(x) * .143, wob = Math.sin(t * 5 + i * 2) * .012; O.position.set(FP.x + x + wob, (y0 + y1) / 2, .1); O.rotation.set(0, 0, wob * .8); O.scale.set(r, y0 - y1 + .04, r); O.updateMatrix(); ropes.setMatrixAt(n++, O.matrix); O.position.set(FP.x + x, y1 + .02, .1); O.scale.set(r * 2.6, .03, r * 2.4); O.updateMatrix(); ropes.setMatrixAt(n++, O.matrix); }
+    ropes.count = n; ropes.instanceMatrix.needsUpdate = true; slope.forEach((h, k) => { h.userData.k = damp(h.userData.k, Math.min(1, half[k] * .09), half[k] > h.userData.k ? 5 : 1.1, dt); const v = h.userData.k; h.visible = v > .01; h.scale.set(1.08, .015 + v * .1, .1 + v * .2); }); const v = Math.max(slope[0].userData.k, slope[1].userData.k); if (funnel.visible && v > .02) flow = Math.max(flow, Math.min(1.2, .2 + v * 1.4)); return all;
+  }
+
   /* the camera leans in on the job at hand: the frame, then the drum, then the jar */
-  const has = k => k === 'frame' ? !!(cur && !cur.auto) || SIM.S.rack.n > 0 : k === 'drum' ? SIM.S.combs.n >= 1 : k === 'jar' ? SIM.S.tank.n >= 1 : true;
-  function nextJob() { const R = SIM.S.rb; if (R.scrape && R.spin) return 'all'; return cur && !cur.auto || SIM.S.rack.n > 0 && !R.scrape ? 'frame' : has('drum') && !R.spin ? 'drum' : has('jar') && !R.sell ? 'jar' : 'all'; }
+  const has = k => k === 'frame' ? !!(cur && !cur.auto) || SIM.S.rack.n > 0 || SIM.byHand() && SIM.S.combs.n >= 1 : k === 'drum' ? SIM.S.combs.n >= 1 && !SIM.byHand() : k === 'jar' ? SIM.S.tank.n >= 1 : true;
+  function nextJob() { const R = SIM.S.rb; if (R.scrape && (R.spin || SIM.S.rack.n > 0 || cur && cur.auto)) return 'all'; /* a robot is at work: stand back far enough to see it */ return cur && !cur.auto || SIM.S.rack.n > 0 && !R.scrape || SIM.byHand() && SIM.S.combs.n >= 1 ? 'frame' : has('drum') && !R.spin ? 'drum' : has('jar') && !R.sell ? 'jar' : 'all'; }
   function look(k) {
-    const n = narrow, [x, y, w, h] = { all: n ? [0, 2.42, 5.5, 6.9] : [.3, 1.93, 9.2, 5], frame: n ? [0, 3.35, 4.75, 4.6] : [FP.x + .2, 2.2, 6.2, 3.95], drum: n ? [DP.x + .1, 1.25, 3.5, 4.2] : [DP.x + .1, 1.35, 5, 3.9], jar: n ? [JP.x + .15, .85, 2.7, 3.4] : [JP.x + .5, .8, 4.2, 2.9] }[foc], t = Math.tan(17 * Math.PI / 180), d = Math.max(h / 2 / t, w / 2 / t / asp);
+    const n = narrow, [x, y, w, h] = { all: n ? [0, 2.42, 5.5, 6.9] : SIM.S.rb.scrape ? [.3, 2.72, 9.2, 7.1] : [.3, 1.93, 9.2, 5], frame: SIM.byHand() ? n ? [0, 2.6, 4.75, 5.4] : [FP.x + .3, 1.95, 6.6, 5.2] : n ? [0, 3.35, 4.75, 4.6] : [FP.x + .2, 2.2, 6.2, 3.95], drum: n ? [DP.x + .1, 1.25, 3.5, 4.2] : [DP.x + .1, 1.35, 5, 3.9], jar: n ? [JP.x + .15, .85, 2.7, 3.4] : [JP.x + .5, .8, 4.2, 2.9] }[foc === 'frame' && SIM.S.rb.scrape ? 'all' : foc], t = Math.tan(17 * Math.PI / 180), d = Math.max(h / 2 / t, w / 2 / t / asp);
     cp.lerp(V3(x, y + (n ? 1.28 : 1.17) * (foc === 'all' ? 1 : .7), d + .4 + (foc === 'jar' ? 1.2 : foc === 'drum' ? .6 : 0)), k); cl.lerp(V3(x, y, foc === 'jar' ? 1 : 0), k); cam.position.copy(cp); cam.lookAt(cl); cam.updateMatrixWorld();
   }
 
   /* ---- a fresh frame ---- */
-  function newFrame(p, isAuto) {
-    cur = { p, auto: isAuto }; setPlace(p); const T = DATA.planets[p], r = Math.random;
+  function newFrame(p, isAuto, bare) { // bare: already scraped, only the honey is left
+    cur = { p, auto: isAuto, bare }; dir.set(bare ? 0 : 1, bare ? -1 : 0, 0); wax.visible = !bare; honey.visible = !bare; sheet.visible = !!bare; setPlace(p); const T = DATA.planets[p], r = Math.random;
     if (!waxTex[p]) waxTex[p] = tex(MW, MH, (c, w, h) => { c.fillStyle = T.wax; c.fillRect(0, 0, w, h); const rr = rng(p + 2); for (const k of cells) { const x = (k.x / W + .5) * w, y = (.5 - k.y / H) * h, R = A / W * w, g = c.createRadialGradient(x, y, 0, x, y, R); g.addColorStop(0, shade(T.wax, .3 * rr())); g.addColorStop(.7, T.wax); g.addColorStop(1, shade(T.tone[0], .25)); c.globalAlpha = .55 + rr() * .4; c.fillStyle = g; c.beginPath(); for (let i = 0; i < 6; i++) c.lineTo(x + Math.sin(i * TAU / 6) * R, y + Math.cos(i * TAU / 6) * R); c.fill(); } c.globalAlpha = 1; });
     wax.material.map = waxTex[p]; wax.material.needsUpdate = true;
     mctx.globalCompositeOperation = 'source-over'; mctx.fillStyle = '#a4a4a4'; mctx.fillRect(0, 0, MW, MH);
@@ -100,8 +139,8 @@ asp = aspect; cam.aspect = aspect; cam.updateProjectionMatrix(); look(1); setPla
     mctx.strokeStyle = 'rgba(255,255,255,.22)'; mctx.lineWidth = 2; for (let i = 0; i < 40; i++) { let x = r() * MW, y = r() * MH; mctx.beginPath(); mctx.moveTo(x, y); for (let j = 0; j < 4; j++) mctx.lineTo(x += (r() - .5) * 50, y += (r() - .5) * 40); mctx.stroke(); }
     mtex.needsUpdate = true; left = cells.length; found = 0; strokes = 0; best = 0; auto.u = 0; keyU = 0; runs = [];
     while (finds.children.length) finds.remove(finds.children[0]);
-    cells.forEach((k, i) => { k.on = false; k.pop = 0; k.find = null; O.position.set(k.x, k.y, .02); O.rotation.set(0, 0, 0); O.scale.setScalar(.8); O.updateMatrix(); honey.setMatrixAt(i, O.matrix); }); honey.instanceMatrix.needsUpdate = true;
-    if (!isAuto) { // things hidden under the wax
+    cells.forEach((k, i) => { k.on = !!bare; k.pop = 0; k.find = null; O.position.set(k.x, k.y, .02); O.rotation.set(0, 0, 0); O.scale.setScalar(.8); O.updateMatrix(); honey.setMatrixAt(i, O.matrix); }); honey.instanceMatrix.needsUpdate = true;
+    if (bare) { left = 0; pour(); skin(); } else if (!isAuto) { // things hidden under the wax
       const pick = () => cells[r() * cells.length | 0], put = (type, g) => { const k = pick(); if (k.find) return; k.find = type; g.position.set(k.x, k.y, .045); finds.add(g); k.g = g; };
       const ball = (c, s) => { const m = new THREE.Mesh(new THREE.SphereGeometry(A * s, 14, 10), new THREE.MeshPhysicalMaterial({ color: c, roughness: .15, clearcoat: 1, envMap: MAT.env, emissive: c, emissiveIntensity: .18 })); m.scale.z = .6; return m; };
       if (r() < .42 || SIM.S.st.hand === 2) put('jelly', ball('#ffffff', 1.05)); if (r() < .7) for (let i = 0; i < 1 + r() * 3; i++) put('pollen', ball(['#ff7a1a', '#c94fd8', '#5cc04a'][r() * 3 | 0], .95));
@@ -139,11 +178,14 @@ asp = aspect; cam.aspect = aspect; cam.updateProjectionMatrix(); look(1); setPla
     }
     curl.visible = false; curlDist = 0; curlR = 0;
   }
+  function setRubber() { // the squeegee: a rubber lip in a coloured channel
+    const t = Math.min(SIM.S.up.sq, SIM.S.eq.sq); if (t === sqTier) return; sqTier = t; const g = blade.rub; while (g.children.length) g.remove(g.children[0]); const b = new Build(), w = sqW(), c = DATA.squeegees[t].col; b.rbox(w, .22, .035, .012, '#33283f', 0, .11, 0); b.rbox(w * 1.01, .13, .12, .04, c, 0, .25, 0); for (const k of [-1, 1]) b.sph(.066, shade(c, -.2), k * w / 2, .25, 0); b.rbox(Math.min(.5, w * .6), .16, .1, .04, '#e4e7ee', 0, .36, 0); b.cyl(.05, .05, .36, 14, '#e4e7ee', 0, .56, 0).cyl(.095, .08, .8, 18, c, 0, 1.08, 0).sph(.1, c, 0, 1.48, 0).tor(.09, .018, '#fff6e2', 0, .74, 0).tor(.09, .018, '#fff6e2', 0, 1.36, 0); g.add(b.mesh(MAT.gloss));
+  }
   function setBlade() {
-    const t = SIM.S.up.blade; if (t === bladeTier) return; bladeTier = t; if (blade) F.remove(blade); blade = new THREE.Group(); const b = new Build(), gl = new Build();
+    const t = Math.min(SIM.S.up.blade, SIM.S.eq.blade); if (t === bladeTier) return; bladeTier = t; if (blade) F.remove(blade); blade = new THREE.Group(); const b = new Build(), gl = new Build();
     const steel = ['#d9dde6', '#e4e7ee', '#f0c9a8', '#cfd6e6', '#ff9a4a', '#dffcff'][t], hc = ['#8a5a3c', '#d9286b', '#33283f', '#2aa5a0', '#33283f', '#f4f4f8'][t];
     b.box(1, .5, .025, steel, 0, .27, 0); b.box(1, .05, .012, '#ffffff', 0, .03, 0); b.box(1.0, .1, .07, shade(steel, -.3), 0, .53, 0); blade.plate = b.mesh(MAT.metal); if (t >= 4 || t === 2) { gl.box(1, .05, .034, t === 5 ? '#7ff7ff' : t === 4 ? '#ff5a1a' : '#ffb37a', 0, .025, 0); blade.edge = gl.mesh(MAT.glow, false); blade.plate.add(blade.edge); }
-    const h = new Build(); h.cyl(.06, .05, .2, 10, '#77707f', 0, .62, 0).cyl(.085, .075, .75, 14, hc, 0, 1.06, 0).sph(.09, hc, 0, 1.44, 0).tor(.085, .018, '#ffc42e', 0, .74, 0); const hm = h.mesh(MAT.gloss); blade.handle = hm; blade.add(blade.plate, hm); F.add(blade);
+    const h = new Build(); h.cyl(.06, .05, .2, 10, '#77707f', 0, .62, 0).cyl(.085, .075, .75, 14, hc, 0, 1.06, 0).sph(.09, hc, 0, 1.44, 0).tor(.085, .018, '#ffc42e', 0, .74, 0); const hm = h.mesh(MAT.gloss); blade.handle = hm; blade.add(blade.plate, hm); blade.rub = new THREE.Group(); blade.add(blade.rub); sqTier = -1; F.add(blade);
   }
 
   /* ---- input: x,y in -1..1 ---- */
@@ -154,10 +196,10 @@ asp = aspect; cam.aspect = aspect; cam.updateProjectionMatrix(); look(1); setPla
   const drumTop = () => DP.clone().add(V3(0, 1.75 * drum.scale.y, 0));
   function down(x, y) {
     idle = 0;
-    if ((near(x, y, JP.clone().add(V3(0, .4, 0)), .5) || foc === 'jar') && SIM.S.tank.n >= 1) { if (api.onSell) api.onSell(); return 'jar'; }
-    if (near(x, y, drumTop(), 1.25) || foc === 'drum') { const c = scr(drumTop()); wheel = { a: Math.atan2(y - c.y, x * cam.aspect - c.x), t: 0, moved: 0 }; if (SIM.S.combs.n < 1 && api.onNeed) api.onNeed('combs'); return 'drum'; }
+    if ((near(x, y, JP.clone().add(V3(0, .4, 0)), .5) && !(state === 'squeeze' && foc === 'frame' && y > -.55) || foc === 'jar') && SIM.S.tank.n >= 1) { if (api.onSell) api.onSell(); return 'jar'; }
+    if (SIM.hasDrum() && !SIM.byHand() && (near(x, y, drumTop(), 1.25) || foc === 'drum')) { const c = scr(drumTop()); wheel = { a: Math.atan2(y - c.y, x * cam.aspect - c.x), t: 0, moved: 0 }; if (SIM.S.combs.n < 1 && api.onNeed) api.onNeed('combs'); return 'drum'; }
     const p = toFrame(x, y); if (!p || Math.abs(p.x) > W / 2 + .9 || Math.abs(p.y) > H / 2 + .8) return null;
-    if ((!cur || cur.auto) && !take()) { if (api.onNeed) api.onNeed('frames'); return null; }
+    if (state === 'squeeze') { press = p; last = p.clone(); strokes++; return 'frame'; } if ((!cur || cur.auto) && !take()) { if (api.onNeed) api.onNeed('frames'); return null; }
     press = p; last = p.clone(); if (state === 'scrape') strokes++; return 'frame';
   }
   function take() { // hands on: your frame, or the one the robot was working on
@@ -169,6 +211,7 @@ asp = aspect; cam.aspect = aspect; cam.updateProjectionMatrix(); look(1); setPla
     if (wheel) { const c = scr(drumTop()), a = Math.atan2(y - c.y, x * cam.aspect - c.x); let d = a - wheel.a; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; wheel.a = a; wheel.moved += Math.abs(d); omega += clamp(d, -.9, .9) * 2.6; omega = clamp(omega, -34, 34); return; }
     const p = toFrame(x, y); if (!p) return; hover.copy(p);
     if (press && state === 'scrape' && cur && !cur.auto) { let L = 0; const n = Math.ceil(last.distanceTo(p) / .12); for (let i = 1; i <= n; i++) { const m = last.clone().lerp(p, 1 / (n - i + 1)); L += scrape(last, m, SIM.M.blade * H, true); last = m; } speed = Math.max(speed, L * 9); }
+    else if (press && state === 'squeeze') { const L = wipe(last, p); last = p; speed = Math.max(speed, L * 7); }
     else if (press) last = p.clone();
   }
   function up() { press = null; wheel = null; dropCurl(); }
@@ -178,36 +221,43 @@ asp = aspect; cam.aspect = aspect; cam.updateProjectionMatrix(); look(1); setPla
 
   function update(dt, t) {
     const S = SIM.S, M = SIM.M; idle += dt; st += dt; speed *= Math.exp(-dt * 9); if (comboT > 0 && (comboT -= dt) <= 0) { combo = 0; if (api.onCombo) api.onCombo(0); }
-    setBlade(); if (held && !has(held)) held = null; { const nx = held || nextJob(); if (nx !== wantF) { wantF = nx; wantT = 0; } else if (nx !== foc && (wantT += dt) > (foc === 'all' ? .05 : .45) && !press && !wheel) foc = nx; } look(REDUCED ? 1 : 1 - Math.exp(-dt * 4.2));
+    setBlade(); setRubber(); bench(false, dt); if (held && !has(held)) held = null; { const nx = held || nextJob(); if (nx !== wantF) { wantF = nx; wantT = 0; } else if (nx !== foc && (wantT += dt) > (foc === 'all' ? .05 : .45) && !press && !wheel) foc = nx; } look(REDUCED ? 1 : 1 - Math.exp(-dt * 4.2));
     const rate = SIM.robotRate('scrape'), busy = SIM.rackCount() > 0 || (api.autoT || 0) > 0; if (api.autoT > 0) api.autoT -= dt;
-    if (!cur && state === 'empty') { if (!S.rb.scrape || idle < 3 && !S.rb.scrape) { const p = SIM.takeFrame(); if (p >= 0) newFrame(p, false); } else if (busy) newFrame(bestPlace(), true); }
+    if (!cur && state === 'empty') { if (SIM.byHand() && S.combs.n >= 1 && !(S.rb.scrape && idle > 8)) newFrame(S.rack.p || 0, false, true); else if (!S.rb.scrape || idle < 3 && !S.rb.scrape) { const p = SIM.takeFrame(); if (p >= 0) newFrame(p, false); } else if (busy) newFrame(bestPlace(), true); }
     // frame comes and goes along the rail
     const off = narrow ? 5 : 7; let fx = FP.x, fy = FP.y, fs = 1, fz = FP.z, ry = 0;
-    if (state === 'enter') { const k = clamp(st / .34); fx -= off * (1 - k) ** 3; ry = (1 - k) * .3; if (k >= 1) { state = 'scrape'; st = 0; } }
+    if (state === 'enter') { const k = clamp(st / .34); fx -= off * (1 - k) ** 3; ry = (1 - k) * .3; if (k >= 1) { state = cur.bare ? 'squeeze' : 'scrape'; st = 0; } }
     if (state === 'scrape' && left <= cells.length * .09) { state = 'finish'; st = 0; }
     if (state === 'finish') { const rest = cells.findIndex(c => !c.on); if (rest >= 0 && st > .035) { st = 0; const k = cells[rest]; uncap(k, rest, !cur.auto); mctx.fillStyle = '#000'; mctx.beginPath(); mctx.arc((k.x / W + .5) * MW, (.5 - k.y / H) * MH, A / W * MW * 1.5, 0, 7); mctx.fill(); mtex.needsUpdate = true; } if (rest < 0 && st > .16) { mctx.fillStyle = '#000'; mctx.fillRect(0, 0, MW, MH); mtex.needsUpdate = true; dropCurl(); press = null; state = 'shine'; st = 0; if (!cur.auto) { const bonus = SIM.handScraped(cur.p, best, cells.length, strokes, found); SND.done(); if (api.onDone) api.onDone(bonus, best, cur.p); } } }
-    if (state === 'shine') { const k = st / (cur.auto ? .15 : .4); light.intensity = 1.9 + Math.sin(clamp(k) * Math.PI) * 2.2; ry = Math.sin(clamp(k) * Math.PI) * .16; if (k >= 1) { light.intensity = 1.9; state = 'toDrum'; st = 0; } }
+    if (state === 'shine') { const k = st / (cur.auto ? .15 : .4); light.intensity = 1.9 + Math.sin(clamp(k) * Math.PI) * 2.2; ry = Math.sin(clamp(k) * Math.PI) * .16; if (k >= 1) { light.intensity = 1.9; st = 0; if (cur.done) state = 'leave'; else if (SIM.byHand() && !cur.auto && S.combs.n >= 1) { cur.bare = true; pour(); skin(); wax.visible = honey.visible = false; sheet.visible = true; strokes = 0; dir.set(0, -1, 0); state = 'squeeze'; } else state = SIM.hasDrum() ? 'toDrum' : 'leave'; } }
+    if (state === 'squeeze') { const h = Math.min(dt, .05) / 2, end = vol < vol0 * .2; creep(h); creep(h); if (end) { for (let c = 0; c < fl.length; c++) { const f = fl[c] * (1 - Math.exp(-dt * 3.2)); fl[c] -= f; fall(c % NX, f); } } skin(); if (vol < vol0 * .055) { press = null; cur.done = true; SIM.press(); SND.done(); if (api.onPressed) api.onPressed(); state = 'shine'; st = 0; } }
+    bow *= Math.exp(-dt * 5); drip(dt, t);
+    if (state === 'leave') { const k = clamp(st / .4); fx -= off * k * k; ry = -k * .3; if (k >= 1) { cur = null; state = 'empty'; st = 0; } }
     if (state === 'toDrum') { const k = ease(clamp(st / .42)); fx = lerp(FP.x, DP.x, k); fy = lerp(FP.y, 2.4, k) + Math.sin(k * Math.PI) * 1.0; fz = lerp(0, DP.z, k); fs = lerp(1, .2, k); if (k >= 1) { for (let i = 0; i < 6; i++) drops.add({ p: DP.clone().add(V3((Math.random() - .5), 2.4, (Math.random() - .5))), v: V3((Math.random() - .5) * 2, 2, (Math.random() - .5) * 2), s: 1, drip: 1, floor: 0, splat: 1, life: 1.5 }); cur = null; state = 'empty'; st = 0; SND.plop(); } }
     F.position.set(fx, fy + (state === 'empty' ? 20 : 0), fz); F.scale.setScalar(fs); F.rotation.set(-.12 + Math.sin(t * .9) * .004, ry, press ? clamp(-speed * .004 * dir.x, -.012, .012) : 0);
 
-    // who holds the blade
+    // who holds the blade: the robot never lets go of it between frames, so it swings in, scrapes and swings out in one piece
+    const work = !!(cur && cur.auto && state === 'scrape'), grip = S.rb.scrape > 0 && arms.length > 0 && (!cur || cur.auto), inHand = grip && !work;
+    if (inHand && blade.parent !== scene) { scene.attach(blade); blade.scale.setScalar(1); } else if (!inHand && blade.parent !== F) { if (work) F.attach(blade); else { F.add(blade); blade.position.set(1.4, .8, .6); } blade.scale.setScalar(1); }
     const w = (cur && cur.auto ? Math.max(M.blade, .36) : M.blade) * H; let bp = null, touching = false;
     if (key && cur && !cur.auto && state === 'scrape') { const a = path(keyU, w); keyU = Math.min(1, keyU + dt * M.blade * .9); const b = path(keyU, w); scrape(a, b, w, true); speed = .6; bp = b; touching = true; if (keyU >= 1) keyU = 0; }
-    else if (key && S.combs.n >= 1) omega = damp(omega, 13, 4, dt);
-    if (cur && cur.auto && state === 'scrape') { const du = Math.min(rate, .5) * dt * 1.25, a = path(auto.u, w); auto.u += du; const b = path(auto.u, w); if (Math.sign(b.x - a.x) !== Math.sign(dir.x) && Math.abs(b.y - a.y) > .05) dropCurl(); if (Math.abs(b.y - a.y) < .05) scrape(a, b, w, false); speed = Math.max(speed, .25); bp = b; touching = true; if (auto.u >= 1) cells.forEach((k, i) => { if (!k.on) uncap(k, i, false); }); }
-    if (!bp) { bp = press ? (last || hover) : hover; touching = !!press && state === 'scrape'; }
-    const bx = clamp(bp.x, -W / 2 - .7, W / 2 + .7), by = clamp(bp.y, -H / 2 - .6, H / 2 + .5), bz = touching ? .10 : .42;
-    blade.visible = state === 'scrape' || state === 'finish' || state === 'enter'; blade.position.set(damp(blade.position.x, bx, touching ? 60 : 14, dt), damp(blade.position.y, by, touching ? 60 : 14, dt), damp(blade.position.z, bz, 18, dt));
-    const X = V3(dir.y, -dir.x, 0), Yv = dir.clone(), Z = V3(0, 0, 1), mb = new THREE.Matrix4().makeBasis(X, Yv, Z); q.setFromRotationMatrix(mb); const tilt = new THREE.Quaternion().setFromAxisAngle(V3(1, 0, 0), Math.PI - .85); q.multiply(tilt); blade.quaternion.slerp(q, 1 - Math.exp(-22 * dt)); blade.plate.scale.x = w; blade.handle.visible = !(cur && cur.auto);
+    else if (key && state === 'squeeze') { const w = sqW(), n = Math.ceil(W / (w * .9)), at = u => { const k = Math.min(n - 1, Math.floor(u * n)), f = clamp((u * n - k) * 1.15); return V3(n < 2 ? 0 : lerp(-W / 2 + w * .48, W / 2 - w * .48, k / (n - 1)), H / 2 + .1 - ease(f) * (H + .35), 0); }, a = at(keyU); keyU = Math.min(1, keyU + dt * .75 / n * 1.2); const b = at(keyU); if (b.y < a.y) wipe(a, b); speed = .5; bp = b; touching = true; if (keyU >= 1) keyU = 0; }
+    else if (key && S.combs.n >= 1 && !SIM.byHand()) omega = damp(omega, 13, 4, dt);
+    if (work && auto.u === 0 && grip && Math.hypot(blade.position.x - path(0, w).x, blade.position.y - path(0, w).y) > .14) bp = path(0, w); // reach the comb first
+    else if (work) { const du = Math.min(rate, .5) * dt * 1.25, a = path(auto.u, w); auto.u += du; const b = path(auto.u, w); if (Math.sign(b.x - a.x) !== Math.sign(dir.x) && Math.abs(b.y - a.y) > .05) dropCurl(); if (Math.abs(b.y - a.y) < .05) scrape(a, b, w, false); speed = Math.max(speed, .25); bp = b; touching = true; if (auto.u >= 1) cells.forEach((k, i) => { if (!k.on) uncap(k, i, false); }); }
+    if (!bp) { bp = press ? (last || hover) : hover; touching = !!press && (state === 'scrape' || state === 'squeeze'); }
+    const bx = clamp(bp.x, -W / 2 - .7, W / 2 + .7), by = clamp(bp.y, -H / 2 - .6, H / 2 + .5), sqz = state === 'squeeze' || state === 'enter' && cur && cur.bare, bz = touching ? sqz ? .06 : .10 : .42; blade.plate.visible = !sqz; blade.rub.visible = sqz;
+    blade.visible = grip || sqz || state === 'scrape' || state === 'finish' || state === 'enter'; if (!inHand) blade.position.set(damp(blade.position.x, bx, touching ? 60 : 14, dt), damp(blade.position.y, by, touching ? 60 : 14, dt), damp(blade.position.z, bz, 18, dt));
+    const X = V3(dir.y, -dir.x, 0), Yv = dir.clone(), Z = V3(0, 0, 1), mb = new THREE.Matrix4().makeBasis(X, Yv, Z); q.setFromRotationMatrix(mb); const tilt = new THREE.Quaternion().setFromAxisAngle(V3(1, 0, 0), Math.PI - .85); q.multiply(tilt); blade.quaternion.slerp(q, 1 - Math.exp(-22 * dt)); blade.plate.scale.x = w; blade.handle.visible = !grip && !(cur && cur.auto) && !sqz;
     if (curl.visible) { curl.geometry = curlGeos[Math.min(3, Math.floor(curlR / .085))]; curl.scale.set(curl.userData.w * .97, curlR, curlR); curl.position.set(blade.position.x + dir.x * curlR * .8, blade.position.y + dir.y * curlR * .8, .13 + curlR * .95); curl.quaternion.setFromRotationMatrix(mb).multiply(new THREE.Quaternion().setFromAxisAngle(V3(1, 0, 0), -curl.userData.spin)); }
-    SND.scrape(touching ? speed : 0);
+    SND.scrape(touching ? sqz ? Math.min(.35, speed * .3) : speed : 0);
 
     // fallen curls
     loose = loose.filter(c => { c.t += dt; c.v.y -= 11 * dt; c.m.position.addScaledVector(c.v, dt); c.m.rotateX(c.w.x * dt); c.m.rotateY(c.w.y * dt); const fl = c.r * .9; if (c.m.position.y < fl) { c.m.position.y = fl; c.v.y = c.v.y < -1.2 ? -c.v.y * .28 : 0; c.v.x *= .55; c.v.z *= .5; c.w.multiplyScalar(.45); const ax = V3(1, 0, 0).applyQuaternion(c.m.quaternion), fx = V3(ax.x || .1, 0, ax.z).normalize(); c.m.quaternion.premultiply(new THREE.Quaternion().slerp(new THREE.Quaternion().setFromUnitVectors(ax, fx), 1 - Math.exp(-14 * dt))); } if (c.m.position.z > 2.3) { c.m.position.z = 2.3; c.v.z = 0; } if (c.t > 14) { c.m.scale.multiplyScalar(Math.exp(-dt * 7)); if (c.t > 15 && c.t < 90 || c.m.scale.y < .02) { scene.remove(c.m); return false; } } return true; });
     // cells pop up, honey runs down
     let dirty = false; cells.forEach((k, i) => { if (k.pop > 0 && k.pop < 1) { k.pop = Math.min(1, k.pop + dt * 3.4); const e = 1 + Math.sin(k.pop * Math.PI) * .42 * (1 - k.pop * .4), z = lerp(.02, .055, k.pop); O.position.set(k.x, k.y, z); O.rotation.set(0, 0, 0); O.scale.set(lerp(.8, 1, k.pop) * (1 + (e - 1) * .3), lerp(.8, 1, k.pop) * (1 + (e - 1) * .3), e); O.updateMatrix(); honey.setMatrixAt(i, O.matrix); dirty = true; } }); if (dirty) honey.instanceMatrix.needsUpdate = true;
     for (const f of finds.children) if (f.userData.pop > 0) { f.userData.pop -= dt * 1.6; f.scale.setScalar(1 + Math.max(0, Math.sin(f.userData.pop * Math.PI)) * .7); f.scale.z = f.geometry.type === 'TorusGeometry' ? 1 : .6 * f.scale.x; }
-    let n = 0; runs = runs.filter(r => { r.v = Math.min(r.max, r.v + dt * .35); r.y -= r.v * dt; r.x += Math.sin(r.y * 9 + r.w) * .04 * dt; if (r.y < -H / 2 - .16) { drops.add({ p: F.localToWorld(V3(r.x, r.y, .16)), v: V3(0, -.2, 0), g: 7, s: r.s, drip: 1, floor: .012, splat: 1, life: 3.4 }); return false; } if (n < 60) { O.position.set(r.x, r.y, .12); O.rotation.set(0, 0, 0); O.scale.set(r.s, r.s * (1.2 + r.v * 2), r.s * .8); O.updateMatrix(); runM.setMatrixAt(n++, O.matrix); } return true; }); runM.count = state === 'empty' ? 0 : n; runM.instanceMatrix.needsUpdate = true;
+    let n = 0; runs = runs.filter(r => { r.v = Math.min(r.max, r.v + dt * .35); r.y -= r.v * dt; r.x += Math.sin(r.y * 9 + r.w) * .04 * dt; if (r.y < -H / 2 - .16) { drops.add({ p: F.localToWorld(V3(r.x, r.y, .16)), v: V3(0, -.2, 0), g: 7, s: r.s, drip: 1, floor: .012, splat: 1, life: 3.4 }); return false; } if (n < 60) { O.position.set(r.x, r.y, .12); O.rotation.set(0, 0, 0); O.scale.set(r.s, r.s * (1.2 + r.v * 2), r.s * .8); O.updateMatrix(); runM.setMatrixAt(n++, O.matrix); } return true; }); runM.count = state === 'empty' || state === 'squeeze' ? 0 : n; runM.instanceMatrix.needsUpdate = true;
 
     // the drum
     const hasC = S.combs.n >= 1, mr = SIM.robotRate('spin'), want = mr && hasC ? 6 + Math.min(16, mr * 6) : 0; if (wheel) { wheel.t += dt; if (wheel.t > .12 && wheel.moved < .25) omega = damp(omega, 13, 2.2, dt); } if (want) omega = damp(omega, want, 1.6, dt); else if (!wheel && !key) omega *= Math.exp(-dt * 1.1);
@@ -216,18 +266,30 @@ asp = aspect; cam.aspect = aspect; cam.updateProjectionMatrix(); look(1); setPla
     if (Math.abs(omega) > 23 && wheel) { fast += dt; if (fast > 1.6) SIM.badge('s_fast'); } else fast = Math.max(0, fast - dt); SND.whirl(hasC ? Math.abs(omega) : Math.abs(omega) * .4);
     basket.fr.forEach((m, i) => m.visible = i < S.combs.n); drum.rotation.z = Math.sin(t * 40) * Math.min(.012, Math.abs(omega) * .0005);
     const wantL = hasC ? (S.rb.spin ? .45 : clamp(SIM.crankAt) * .6) : 0; lvl = damp(lvl, wantL + (flow > .05 ? .1 : 0), 4, dt); level.scale.y = .02 + lvl * .8; level.position.y = 1.0 + level.scale.y / 2; level.visible = lvl > .01;
-    flow *= Math.exp(-dt * 1.5); if (S.rb.spin && hasC) flow = Math.max(flow, .5); stream.visible = flow > .05; const y0 = .68 * drum.scale.y, y1 = .1 + jlvl * .6, sw = .035 + Math.min(1, flow) * .045; stream.scale.set(sw * (1 + Math.sin(t * 9) * .12), y0 - y1, sw * (1 + Math.cos(t * 9) * .12)); stream.position.set(JP.x + Math.sin(t * 7) * .008, (y0 + y1) / 2, JP.z - (JP.z - DP.z - 1.22 * drum.scale.z));
-    const jl = S.tank.n >= 1 ? 1 - Math.exp(-S.tank.n / 7) : 0; jlvl = damp(jlvl, jl, 5, dt); jarHoney.scale.y = Math.max(.001, jlvl * .88); jarHoney.position.y = .04 + jlvl * .44; jarHoney.visible = jlvl > .01; if (sellPop > 0) sellPop -= dt * 2.4; const sp = 1 + Math.max(0, Math.sin(sellPop * Math.PI)) * .16; jar.scale.set(.78 * (2 - sp), .78 * sp, .78 * (2 - sp));
+    flow *= Math.exp(-dt * 1.5); if (S.rb.spin && hasC) flow = Math.max(flow, .5); stream.visible = flow > .05; const hb = funnel.visible, y0 = hb ? funnel.position.y - .5 : .68 * drum.scale.y, y1 = .1 + jlvl * .6, sw = .035 + Math.min(1, flow) * .045; stream.scale.set(sw * (1 + Math.sin(t * 9) * .12), y0 - y1, sw * (1 + Math.cos(t * 9) * .12)); stream.position.set(JP.x + Math.sin(t * 7) * .008, (y0 + y1) / 2, hb ? 0 : JP.z - (JP.z - DP.z - 1.22 * drum.scale.z));
+    const part = S.tank.n + (state === 'squeeze' ? 1 - vol / vol0 : 0), jl = part > .02 ? 1 - Math.exp(-part / (hb ? 4 : 7)) : 0; jlvl = damp(jlvl, jl, 5, dt); jarHoney.scale.y = Math.max(.001, jlvl * .88); jarHoney.position.y = .04 + jlvl * .44; jarHoney.visible = jlvl > .01; if (sellPop > 0) sellPop -= dt * 2.4; const sp = 1 + Math.max(0, Math.sin(sellPop * Math.PI)) * .16; jar.scale.set(.78 * (2 - sp), .78 * sp, .78 * (2 - sp));
     jars.count = Math.min(24, Math.floor(S.tank.n / 4)); for (let i = 0; i < jars.count; i++) { const c = i % 6, r = Math.floor(i / 6); O.position.set(narrow ? .55 + (c % 4) * .46 : 3.55 + (c % 3) * .46, narrow ? 0 : 0, narrow ? 2.5 - Math.floor(i / 4) * .45 : 1.9 - (Math.floor(i / 3)) * .45); O.rotation.set(0, i, 0); O.scale.setScalar(1); O.updateMatrix(); jars.setMatrixAt(i, O.matrix); } jars.instanceMatrix.needsUpdate = true;
     const rn = Math.min(14, SIM.rackCount()); rackM.count = rn; for (let i = 0; i < rn; i++) { O.position.set(narrow ? -2.1 + i * .3 : -4.6 + i * .3, narrow ? 5.75 : 4.55, -1.6); O.rotation.set(0, 1.25, 0); O.scale.setScalar(.8); O.updateMatrix(); rackM.setMatrixAt(i, O.matrix); } rackM.instanceMatrix.needsUpdate = true;
 
-    // robot arms ride the ceiling rail
-    const L = S.rb.scrape, na = L ? L >= 5 ? 2 : 1 : 0; while (arms.length < na) arms.push(hangArm());
-    arms.forEach((a, i) => { const work = cur && cur.auto && state === 'scrape', s = i ? 1 : -1, by = narrow ? 5.5 : 5.35, bx0 = FP.x + s * 1.45, wx = clamp(blade.position.x, -W / 2 - .3, W / 2 + .3), bx = work && na < 2 ? lerp(FP.x, FP.x + wx, .55) : bx0; a.x = damp(a.x === undefined ? bx : a.x, bx, 5, dt); let tg; if (work && i === 0) tg = F.localToWorld(blade.position.clone().addScaledVector(dir, -.35).setZ(.34)); else if (work) tg = F.localToWorld(V3(clamp(blade.position.x + 1.6, -1.6, 2.1), blade.position.y + .2 + Math.sin(t * 6) * .08, .55)); else tg = V3(FP.x + s * (narrow ? 1.7 : 2.0), FP.y + 1.0 + Math.sin(t * 1.4 + i) * .06, 1.3); a.pos.lerp(tg, 1 - Math.exp(-(work ? 60 : 6) * dt)); a.pose(V3(a.x, by, 1.75), a.pos); });
+    // robot arms ride the gantry
+    const L = S.rb.scrape, na = L ? L >= 5 ? 2 : 1 : 0; while (arms.length < na) { const a = hangArm(); a.cart = trolley(); arms.push(a); } if (L) frameUp(narrow ? 5.5 : 5.35); if (gantry) gantry.visible = !!L; arms.forEach((a, i) => a.g.visible = a.cart.visible = i < na);
+    arms.forEach((a, i) => { const s = i ? 1 : -1, by = narrow ? 5.5 : 5.35, bx0 = FP.x + s * 1.45, wx = clamp(blade.position.x, -W / 2 - .3, W / 2 + .3), bx = work && na < 2 ? lerp(FP.x, FP.x + wx, .55) : bx0; a.x = damp(a.x === undefined ? bx : a.x, bx, 5, dt); let tg; if (work && i === 0) tg = F.localToWorld(blade.position.clone().addScaledVector(dir, -.35).setZ(.34)); else if (work) tg = F.localToWorld(V3(clamp(blade.position.x + 1.6, -1.6, 2.1), blade.position.y + .2 + Math.sin(t * 6) * .08, .55)); else tg = V3(FP.x + s * (narrow ? 1.7 : 2.0), FP.y + 1.0 + Math.sin(t * 1.4 + i) * .06, 1.3); a.pos.lerp(tg, 1 - Math.exp(-(work ? 60 : 6) * dt)); a.pose(V3(a.x, by, 1.75), a.pos); a.cart.position.set(a.x, by, 1.75); }); if (inHand) blade.position.copy(arms[0].pos).addScaledVector(dir, .35).add(V3(0, 0, -.24));
     if (S.rb.sell) { droneT += dt * clamp(SIM.robotRate('sell') * .6, .16, .55) * (S.tank.n >= 1 || droneT < .98 ? 1 : 0); if (droneT >= 1 && S.tank.n >= 1) droneT = 0; drone.visible = droneT < 1; const k = ease(clamp(droneT)); drone.position.set(lerp(JP.x + (narrow ? 1.2 : 1.1), narrow ? 3.6 : 6.4, k), 1.1 + Math.sin(k * 2.2) * 2.6, lerp(1.7, -.6, k)); drone.rotation.z = -.22 * Math.sin(k * Math.PI); drone.rot.forEach((r, i) => r.rotation.y += dt * 40 * (i % 2 ? 1 : -1)); } else drone.visible = false;
     crumbs.tick(dt); drops.tick(dt); coins.tick(dt);
   }
-  /* the same industrial arm as outside, bolted upside down to the ceiling rail */
+  /* what carries the arm: two steel columns behind the frame, bolted down, with braced arms reaching over it to a running beam */
+  let gantry = null, gKey = '';
+  function frameUp(by) {
+    const k = narrow + '|' + FP.x; if (k === gKey) return; gKey = k; if (gantry) { scene.remove(gantry); gantry.geometry.dispose(); }
+    const b = new Build(), S1 = '#46505f', S2 = '#343b47', Y = '#ffc42e', hx = narrow ? 2.3 : 2.5, zb = -.75, zf = 1.75, top = by + .31;
+    for (const k of [-1, 1]) { const x = FP.x + k * hx; b.rbox(.62, .09, .62, .02, S2, x, .045, zb); for (const i of [-1, 1]) for (const j of [-1, 1]) b.cyl(.04, .04, .06, 6, '#c9ced8', x + i * .23, .11, zb + j * .23);
+      b.rbox(.3, top + .2, .07, .02, S1, x, (top + .2) / 2, zb - .14).rbox(.3, top + .2, .07, .02, S1, x, (top + .2) / 2, zb + .14).rbox(.09, top + .2, .26, .01, S2, x, (top + .2) / 2, zb); for (let i = 0; i < 4; i++) b.rbox(.31, .1, .36, .01, i % 2 ? '#2a1533' : Y, x, .5 + i * .1, zb);
+      const L = zf - zb + .5; b.rbox(.26, .3, L, .03, Y, x, top + .33, zb + L / 2 - .2); const dz = 1.05, dy = 1.05, D = Math.hypot(dz, dy); b.rbox(.14, D, .14, .02, S1, x, top + .18 - dy / 2, zb + .1 + dz / 2, Math.atan2(dz, dy)); b.rbox(.34, .34, .06, .01, S2, x, top + .33, zb + L - .2); for (const i of [-1, 1]) b.cyl(.035, .035, .3, 8, '#c9ced8', x + i * .08, top + .33, zf - .02); }
+    const w = hx * 2 + .7; b.rbox(w, .06, .4, .02, S1, FP.x, top + .15, zf).rbox(w, .2, .09, .01, S2, FP.x, top + .03, zf).rbox(w, .06, .4, .02, S1, FP.x, top - .09, zf); for (const k of [-1, 1]) b.rbox(.08, .34, .46, .02, '#d9286b', FP.x + k * w / 2, top + .03, zf); b.rbox(hx * 2, .18, .16, .02, S1, FP.x, top + .02, zb); // the beam, its end stops and the tie at the back
+    gantry = b.mesh(MAT.gloss); gantry.castShadow = gantry.receiveShadow = true; scene.add(gantry);
+  }
+  function trolley() { const b = new Build(), D = '#2b313b'; b.rbox(.86, .1, .74, .03, '#ffc42e', 0, .07, 0); for (const k of [-1, 1]) { b.rbox(.8, .3, .06, .02, D, 0, .24, k * .27); for (const i of [-1, 1]) b.cyl(.085, .085, .1, 16, '#c9ced8', i * .26, .33, k * .2, Math.PI / 2); } for (const i of [-1, 1]) for (const k of [-1, 1]) b.cyl(.04, .04, .05, 6, '#e8ebf0', i * .33, .0, k * .28); const m = b.mesh(MAT.gloss); m.castShadow = true; scene.add(m); return m; }
+  /* the same industrial arm as outside, hung upside down from a trolley on that beam */
   function hangArm() {
     const q = 1.75, th = 1.02, P = MODELS.armParts('#ff7a1a', q), g = new THREE.Group(), o = { g, pos: V3(0, 3, 1) }; g.rotation.x = Math.PI; g.scale.setScalar(th); scene.add(g); const m = k => { const x = new THREE.Mesh(P[k].done ? P[k].done() : P[k], MAT.gloss); x.castShadow = true; return x; }, base = m('base'), tur = new THREE.Group(), lo = m('lower'), fo = m('fore'), wr = m('wrist'), tl = MODELS.TOOLS.vac(); tur.add(m('turret'), lo, fo); wr.add(new THREE.Mesh(tl.done ? tl.done() : tl, MAT.gloss)); g.add(base, tur, wr);
     o.pose = (b, tgt) => { g.position.copy(b); const v = V3((tgt.x - b.x) / th, -(tgt.y - b.y) / th, -(tgt.z + .45 * th - b.z) / th), yaw = Math.atan2(v.x, v.z), r = Math.hypot(v.x, v.z), s = MODELS.solve(Math.max(.05, r - .06), v.y - .74, q, q); tur.rotation.y = yaw; lo.position.set(0, .74, .06); lo.rotation.x = s.lower; fo.position.set(0, .74 + s.ey, .06 + s.ex); fo.rotation.x = s.fore; const R = .06 + s.tx; wr.position.set(Math.sin(yaw) * R, .74 + s.ty, Math.cos(yaw) * R); wr.rotation.x = -Math.PI / 2; };

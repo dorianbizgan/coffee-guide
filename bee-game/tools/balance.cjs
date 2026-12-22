@@ -14,7 +14,7 @@ while (SIM.S.t < limit && SIM.S.comb < 6) {
   const manual = SIM.R.rate < 20; hand -= dt;
   if (manual) q._hives.forEach(h => { if (h.r && Math.random() < .06) { if (h.m > .7) SIM.smoke(h.id, 1); SIM.pull(h.id); } });
   if (hand <= 0 && S.rack.n) { SIM.takeFrame(); SIM.handScraped(0, 40, 145, 3, 0); if (Math.random() < .4) SIM.jelly(1); hand = manual ? 8 : 45; }
-  if (S.combs.n) SIM.crank(.2); if (S.tank.n && Math.random() < .06) SIM.sell(1e9, true);
+  if (S.combs.n) { if (SIM.hasDrum()) SIM.crank(.2); else if (Math.random() < .03) SIM.press(); } if (S.tank.n && Math.random() < .06) SIM.sell(1e9, true);
   if (n % 4) continue;
   if (S.wax > SIM.candleCost() * 1.2) B.candle(DATA.candles[n / 4 % 3 | 0].id);
   for (const b of DATA.bees) { if (S.bees[b.id]) continue; if (b.buy !== undefined) { B.bee(b.id); break; } if (b.from.every(f => S.bees[f]) && (!b.space || SIM.spaceOpen())) { SIM.breed(...b.from); break; } }
@@ -38,7 +38,7 @@ while (SIM.S.t < limit && SIM.S.comb < 6) {
   if (q.b.length < 6) add(.5, SIM.kindCost('hive'), () => { const t = GEO.within(g, g.hq, 3).find(t => !SIM.why('hive', t)); t && B.place('hive', t); });
   if (S.cur === 0 && !SIM.count('dock')) { // the opening follows the goals: three hives, a sharper blade, then one complete cell
     O.length = 0; const spot = GEO.within(g, g.hq, 3).find(t => B.cellPlan(t)), pl = spot && B.cellPlan(spot), buy = (k, t) => add(1, SIM.kindCost(k), () => { if (typeof B.place(k, t) === 'object' && k !== 'hive') mark('first ' + k); });
-    if (SIM.count('hive') < 3) { const t = GEO.within(g, g.hq, 2).find(t => !SIM.why('hive', t)); buy('hive', t); } else if (!S.up.blade) add(1, SIM.toolCost('blade'), () => B.tool('blade'));
+    if (SIM.count('hive') < 3) { const t = GEO.within(g, g.hq, 2).find(t => !SIM.why('hive', t)); buy('hive', t); } else if (!SIM.hasDrum()) add(1, SIM.toolCost('spinner'), () => B.tool('spinner')); else if (!S.up.blade) add(1, SIM.toolCost('blade'), () => B.tool('blade'));
     else { const todo = ['grab', 'evader', 'spin', 'dock'].find(k => !SIM.count(k)), arm = q.b.find(b => b.k === 'grab'); if (!arm) { const c = GEO.within(g, g.hq, 3).filter(t => !SIM.why('grab', t)).sort((a, b) => { const f = t => g.nb[t].filter(j => SIM.at(0, j) && SIM.at(0, j).k === 'hive').length * 2 + g.nb[t].filter(j => !SIM.why('dock', j)).length; return f(b) - f(a); })[0]; buy('grab', c); } else { const t = g.nb[arm.t].find(j => !SIM.why(todo, j)); t !== undefined && buy(todo, t); } }
   }
   O.sort((a, b) => a[0] - b[0]); for (const o of O.slice(0, 1)) if (S.cash >= o[1]) o[2]();

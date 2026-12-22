@@ -31,13 +31,13 @@ DATA.planets = [
   { id: 'home', name: 'Planet Bee', n: 16, plots: 3, seed: 11, home: 'meadow', v: 5, open: 0, seasons: 1, sky: ['#6fc0ee', '#d8f0fb'], air: '#8fd3ff', pos: [0, 0, 0],
     blurb: 'Ninety-two plots. You own one.', tone: ['#ffb300', '#d96a00', '#ffe08a'], wax: '#ffe9ae', wall: '#2f8f86',
     climate(e, t, m, lat, d) { if (e < .43) return ['ocean', 0]; const h = 1 + Math.floor((e - .43) * 11 + d * .6); if (e > .63) return [t < .22 ? 'snow' : 'rock', Math.min(6, h + 2)]; if (t < .2) return ['snow', h]; if (t < .36) return [m > .5 ? 'forest' : 'maple', h]; if (t > .82 && m < .52) return ['desert', h]; if (m > .60) return [e < .5 ? 'swamp' : 'forest', h]; if (m > .55) return ['maple', h]; if (m < .40) return ['bloom', h]; return ['meadow', h]; } },
-  { id: 'moon', name: 'The Honeymoon', n: 8, plots: 2, seed: 23, home: 'dust', v: 260, open: 4e8, gear: 1.2e5, plot: 8e6, space: 1, tree: 0, sky: ['#17153a', '#3a3568'], air: '#b8b4e8', pos: [88, -48, 40],
+  { id: 'moon', name: 'The Honeymoon', n: 8, plots: 2, seed: 23, home: 'dust', v: 260, open: 4e8, gear: 1.2e5, plot: 8e6, space: 1, tree: 0, sky: ['#17153a', '#3a3568'], air: '#b8b4e8', pos: [112, -70, 30],
     blurb: 'Low gravity, high margins. Helmets on.', tone: ['#ffe27a', '#c79a2c', '#ffffff'], wax: '#e6e6ee', wall: '#4b3f78',
     climate(e, t, m, lat, d) { if (m > .62) return ['cheese', 1 + (d > .5)]; if (e < .46) return ['mare', 0]; return [e > .64 ? 'rock' : 'dust', 1 + Math.floor((e - .46) * 13)]; } },
-  { id: 'mars', name: 'The Red Plan-Bee', n: 11, plots: 2, seed: 37, home: 'rust', v: 14000, open: 4e11, gear: 6e7, plot: 5e9, space: 1, tree: 1, sky: ['#a85a4a', '#ffc79a'], air: '#ffb08a', pos: [185, -22, 10],
+  { id: 'mars', name: 'The Red Plan-Bee', n: 11, plots: 2, seed: 37, home: 'rust', v: 14000, open: 4e11, gear: 6e7, plot: 5e9, space: 1, tree: 1, sky: ['#a85a4a', '#ffc79a'], air: '#ffb08a', pos: [232, 52, 0],
     blurb: 'Plan A was Planet Bee.', tone: ['#ff7a3c', '#a82a14', '#ffd0a0'], wax: '#ffd9c2', wall: '#8a3a4a',
     climate(e, t, m, lat, d) { if (lat > .8) return ['polar', 1 + Math.floor(e * 4)]; if (m > .61) return ['oasis', 1]; if (e > .57) return ['canyon', 2 + Math.floor((e - .57) * 26)]; return ['rust', 1 + Math.floor(e * 3 + d * .5) - 1]; } },
-  { id: 'saturn', name: 'Saturnectar', n: 13, plots: 2, seed: 51, home: 'gold', v: 8e5, open: 5e14, gear: 1e12, plot: 6e13, space: 1, tree: 2, ring: 1, sky: ['#5a2f78', '#ffb98a'], air: '#ffd29a', pos: [298, 34, -30],
+  { id: 'saturn', name: 'Saturnectar', n: 13, plots: 2, seed: 51, home: 'gold', v: 8e5, open: 5e14, gear: 1e12, plot: 6e13, space: 1, tree: 2, ring: 1, sky: ['#5a2f78', '#ffb98a'], air: '#ffd29a', pos: [370, -36, -30],
     blurb: 'Put a ring on it. Then invoice it.', tone: ['#ff9ad8', '#a03ad0', '#ffe9fb'], wax: '#f5dcf5', wall: '#6a4a9c',
     climate(e, t, m, lat, d) { if (m > .57) return ['prism', 1 + Math.floor(e * 4)]; if (Math.sin(lat * 13 + e * 4) > .45) return ['storm', 1]; return ['gold', 1 + Math.floor(e * 2.2)]; } },
 ];
@@ -56,6 +56,14 @@ DATA.seasons = [
   { id: 'summer', q: 'Q2', name: 'Summer', col: '#3f9d4a', home: 1, text: 'Hives fill 40% faster.' },
   { id: 'fall',   q: 'Q3', name: 'Fall',   col: '#d9601e', home: 2, text: 'Honey sells for 40% more. Maple pays double.' },
   { id: 'winter', q: 'Q4', name: 'Winter', col: '#3f7fb8', home: 3, text: 'Hives at half speed. Double jelly, half-price breeding.' },
+];
+/* what pushes the honey: w is the share of the comb's width it covers */
+DATA.PRESSED = .2; DATA.squeegees = [
+  { name: 'Window wiper',    w: .24, col: '#d9286b' },
+  { name: 'Shower favourite', w: .34, col: '#2aa5a0' },
+  { name: 'Gas station pro', w: .47, col: '#2a7fb8' },
+  { name: 'Floor manager',   w: .66, col: '#6a4bc4' },
+  { name: 'The Zamboney',    w: .98, col: '#ff7a1a' },
 ];
 DATA.blades = [
   { name: 'Butter knife',   w: .17 }, { name: 'Cost cutter', w: .23 }, { name: 'Hot take', w: .31 },
@@ -176,8 +184,10 @@ DATA.stages = [[0, 'Garden shed'], [2, 'Cottage'], [6, 'Farmhouse'], [11, 'Manor
 
 /* Head-office research. max 1 = one-off. */
 DATA.tools = [
-  { id: 'blade',   icon: 'blade',  name: 'Cutting edge',   max: 5,  base: 35,   k: 13,   desc: 'Wider scraper. Wax Evaders +15%.' },
-  { id: 'drum',    icon: 'drum',   name: 'Extraction economy', max: 8, base: 70, k: 6,   desc: 'Fewer turns, bigger loads. Spin Doctors +10%.' },
+  { id: 'blade',   icon: 'blade',  name: 'Cutting edge',   max: 5,  base: 35,   k: 13, shed: 1, desc: 'Every scraper you buy: Wax Evaders +15%.' },
+  { id: 'sq',      icon: 'squeegee', name: 'Squeegee',     max: 4,  base: 25,   k: 7, shed: 1,  desc: 'Pushes more honey at once.' },
+  { id: 'spinner', icon: 'drum',   name: 'Honey spinner',  max: 1,  base: 45,   k: 1, shed: 1,  desc: 'Spins combs clean, several at a time.' },
+  { id: 'drum',    icon: 'drum',   name: 'Extraction economy', max: 8, base: 70, k: 6, shed: 1, desc: 'Fewer turns, bigger loads. Spin Doctors +10%.' },
   { id: 'flowers', icon: 'flower', name: 'Growth stocks',  max: 60, base: 40,   k: 2.6,  desc: 'Every hive +8%.' },
   { id: 'comb',    icon: 'comb',   name: 'Deep pockets',   max: 60, base: 70,   k: 2.7,  desc: 'Every frame +15%.' },
   { id: 'servo',   icon: 'grab',   name: 'Arms race',      max: 30, base: 400,  k: 3.4,  desc: 'Every arm, drone and machine +10%.' },
@@ -254,11 +264,11 @@ const GREEN = () => SIM.greenest();
 DATA.goals = [
   { t: 'Tap the hive', p: S => [S.st.pulled, 1], r: { cash: 3 } },
   { t: 'Go into the Honey House and scrape the wax off', p: S => [S.st.hand, 1], r: { cash: 4 } },
-  { t: 'Hold the drum to spin it', p: S => [S.st.spun, 1], r: { wax: 5 } },
+  { t: 'Squeegee the honey down into the jar', p: S => [S.st.spun, 1], r: { wax: 5 } },
   { t: 'Tap the jar to sell it', p: S => [S.st.sales, 1], r: { cash: 14 } },
   { t: 'Build two more hives, side by side', p: () => [HAS('hive'), 3], r: { wax: 10 } },
   { t: 'Hold a hive to smoke it calm', p: S => [S.st.smoked, 1], r: { jelly: 1, cash: 10 } },
-  { t: 'Research a better blade', p: S => [S.up.blade, 1], r: { cash: 25 } },
+  { t: 'Buy a honey spinner in the tool shed', p: S => [S.up.spinner || S.rb.spin ? 1 : 0, 1], r: { cash: 25 } },
   { t: 'Build an arm between a hive and the Honey House', p: S => [S.st.moved, 1], r: { cash: 60 } },
   { t: 'Light a candle', p: S => [S.st.candles, 1], r: { jelly: 2 } },
   { t: 'Buy the plot next door', p: () => [SIM.plotsOwned(), 2], r: { cash: 120 } },
@@ -344,6 +354,9 @@ DATA.news = [
   [() => OPEN(2), 'Mars colony has no oxygen, excellent toast'],
   [() => OPEN(3), 'Saturn accepts ring back, keeps deposit'],
   [S => S.deals.llc, 'Bees surprised to learn they are shareholders, not told of what'],
+  [S => S.mk.raids, 'Honey police find 400 burner phones, all buzzing'],
+  [S => S.mk.n > 3, 'Honey price “acting perfectly normal”, says man sweating'],
+  [S => S.mk.pos, 'Anonymous trader places large, confident bet'],
   [S => S.deals.ipo, 'HNY opens sticky, closes stickier'],
   [S => S.deals.maple, 'Big Maple “had it coming”, says Big Honey'],
   [S => S.deals.sub, 'Honey+ customers discover spoon tier'],
@@ -370,6 +383,13 @@ DATA.news = [
 ];
 
 /* Badges. Each adds 2% to every sale; secret ones add 4%. A test runs a few times a second. */
+/* moving the honey price by hand. secs: price in seconds of income, push: how far the price jumps, heat: suspicion out of 100 */
+DATA.schemes = [
+  { id: 'pump',  icon: 'horn', name: 'Start a rumour',       desc: 'Price up. “Doctors say honey cures Mondays.”', secs: 8, push: .6, heat: 28 },
+  { id: 'dump',  icon: 'leak', name: 'Leak bad news',        desc: 'Price down. “Insider calls honey mid.”', secs: 8, push: -.55, heat: 28 },
+  { id: 'hoard', icon: 'lock', name: 'Lose the warehouse key', desc: 'Dips for 15 seconds, then soars.', secs: 15, push: -.3, heat: 42 },
+];
+DATA.MARKET = { open: 3000, spring: 1.2, wait: 15, cool: .7, fade: 25, stake: 25, bribe: 30, halt: 60 };
 DATA.badges = [
   { id: 'first',   name: 'First scrape',     desc: 'Uncap a frame by hand', ok: S => S.st.hand >= 1 },
   { id: 'hand25',  name: 'Steady hand',      desc: 'Uncap 25 frames by hand', ok: S => S.st.hand >= 25 },
@@ -405,6 +425,11 @@ DATA.badges = [
   { id: 'bil',     name: 'Liquid gold',      desc: 'Earn $1B in total', ok: S => S.st.earned >= 1e9 },
   { id: 'sun',     name: 'Keeper of the sun', desc: 'Finish the Dyson Swarm', ok: S => S.comb >= 6 },
   { id: 'deals',   name: 'Monopollenly',     desc: 'Make every acquisition', ok: S => Object.keys(S.deals).length >= 10 },
+  { id: 'press25', name: 'Under pressure',  desc: 'Squeegee 25 combs clean', ok: S => S.st.pressed >= 25 },
+  { id: 'tools', name: 'All the gear',     desc: 'Own every scraper and squeegee', ok: S => S.up.blade >= 5 && S.up.sq >= 4 },
+  { id: 'schemes', name: 'Hidden hand',     desc: 'Nudge the honey price ten times', ok: S => S.mk.n >= 10 },
+  { id: 's_inside', secret: 1, name: 'Lucky guess',     desc: 'Doubled a bet on the honey price', hint: 'It is only luck if nobody checks.' },
+  { id: 's_raid',   secret: 1, name: 'Caught sticky-handed', desc: 'Got raided by the honey police', hint: 'Someone is watching the price. Keep going.', ok: S => S.mk.raids >= 1 },
   { id: 's_stroke', secret: 1, name: 'Without lifting a finger', desc: 'Uncapped a whole frame in one stroke', hint: 'The blade never leaves the comb.' },
   { id: 's_cat',    secret: 1, name: 'Cat burglar',     desc: 'Petted Biscuit seven times', hint: 'Someone is asleep on the job.' },
   { id: 's_catn',   secret: 1, name: 'Catstronaut',     desc: 'Found Biscuit in space', hint: 'How did you get up here?' },

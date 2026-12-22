@@ -12,9 +12,11 @@ const SIM = (() => {
       sci: 0, form: 'raw', forms: {}, crave: 0, hx: Object.fromEntries(DATA.rooms.map(r => [r.id, 0])), rack: { n: 0, v: 0, p: 0 }, held: null, combs: pool(), tank: pool(),
       up: Object.fromEntries(DATA.tools.map(t => [t.id, 0])), rb: { scrape: 0, spin: 0, sell: 0 },
       bees: { honey: 1 }, team: ['honey'], deals: {}, tried: {}, buffs: {}, badges: {}, goal: 0, comb: 0, art: 0, artT: 0,
+      eq: { blade: 0, sq: 0, hand: false },
+      mk: { push: 0, heat: 0, spring: 0, halt: 0, pos: null, n: 0, raids: 0, won: 0 },
       season: 0, seasonT: 0, year: 0, order: { need: 6, have: 0, done: false },
       st: { pulled: 0, hand: 0, spun: 0, sales: 0, smoked: 0, candles: 0, danced: 0, danceRow: 0, danceBest: 0, gold: 0, bred: 0, bear: 0, bearFed: 0, stung: 0, frames: 0, earned: 0,
-        combo: 0, purist: 0, cat: 0, boop: 0, orb: 0, orders: 0, snow: 0, moved: 0, machined: 0, auto: 0, cells: 0, green: 0, heard: 0, leaf: 0 },
+        combo: 0, purist: 0, cat: 0, boop: 0, orb: 0, orders: 0, snow: 0, moved: 0, machined: 0, auto: 0, cells: 0, green: 0, heard: 0, pressed: 0, leaf: 0 },
       set: { sound: true, music: true, agent: true },
     };
   }
@@ -46,13 +48,21 @@ const SIM = (() => {
     M = {
       fill: Math.pow(1.08, S.up.flowers) * g('fill') * (buff('rush') ? 4 : 1) * (buff('flow') ? 3 : 1) * (buff('c_fill') ? 2 : 1) * (inSeason('summer') ? 1.4 : 1),
       value: Math.pow(1.15, S.up.comb) * g('value'), robot: g('robot') * Math.pow(1.1, S.up.servo) * (buff('turbo') ? 3 : 1) * (buff('c_robot') ? 2 : 1),
-      blade: Math.min(.95, DATA.blades[S.up.blade].w * g('blade') * (buff('slick') ? 1.7 : 1)), badge: 1 + bd,
+      blade: Math.min(.95, DATA.blades[Math.min(S.up.blade, S.eq.blade)].w * g('blade') * (buff('slick') ? 1.7 : 1)), badge: 1 + bd,
       price: g('price') * (1 + bd) * (1 + S.art * .02) * (1 + count('sign') * .05) * (1 + .06 * S.hx.silo) * (1 + DATA.CRAVE_X * S.crave) * (buff('c_price') ? 1.6 : 1) * (inSeason('fall') ? 1.4 : 1) * g('all') * Math.pow(1.5, S.comb) * Math.pow(1.2, Object.keys(S.deals).length),
       cost: (1 - Math.min(.5, b.cost || 0)) * (inSeason('spring') ? .75 : 1), jelly: g('jelly') * (inSeason('winter') ? 2 : 1), gold: g('gold') * (inSeason('spring') ? 2 : 1), away: Math.min(1.5, .5 * g('away')), twice: b.twice || 0, calm: S.team.includes('sting'),
     };
     return M;
   }
-  const demand = () => 1 + .33 * Math.sin(S.t / 19) + .14 * Math.sin(S.t / 6.1 + 1);
+  const wave = () => 1 + .33 * Math.sin(S.t / 19) + .14 * Math.sin(S.t / 6.1 + 1), demand = () => Math.max(.2, wave() + S.mk.push);
+  /* the honey exchange: bet on the price, then help it along, until someone notices */
+  const MK = DATA.MARKET, marketOpen = () => S.st.earned >= MK.open, income = s => Math.max(20, R.rate * s), schemeCost = id => Math.ceil(income(DATA.schemes.find(x => x.id === id).secs)), bribeCost = () => Math.ceil(income(MK.bribe)), stake = () => Math.floor(Math.min(S.cash * .25, income(MK.stake)));
+  function betWorth() { const o = S.mk.pos; return o ? o.s * Math.max(0, 1 + o.d * (demand() - o.e)) : 0; }
+  function bet(d) { const m = S.mk; if (!marketOpen() || m.halt > 0) return null; if (m.pos) { const v = betWorth(), r = { v, gain: v - m.pos.s }; if (v >= m.pos.s * 2) badge('s_inside'); if (r.gain > 0) m.won++; S.cash += v; m.pos = null; emit('bet', r); return r; } const s = stake(); if (!d || s < 1) return null; S.cash -= s; m.pos = { d, e: demand(), s }; return { s }; }
+  function scheme(id) { const m = S.mk, x = DATA.schemes.find(y => y.id === id), c = schemeCost(id); if (!marketOpen() || m.halt > 0 || S.cash < c || x.id === 'hoard' && m.spring > 0) return false; S.cash -= c; m.push = Math.max(-2, Math.min(2, m.push + x.push)); m.heat += x.heat; m.n++; if (id === 'hoard') m.spring = MK.wait; emit('scheme', x); if (m.heat >= 100) raid(); return true; }
+  function bribe() { const m = S.mk, c = bribeCost(); if (m.halt > 0 || m.heat < 15 || S.cash < c) return false; S.cash -= c; m.heat *= .4; return true; }
+  function raid() { const m = S.mk, f = Math.min(S.cash * .1, income(60)), lost = m.pos ? m.pos.s : 0; S.cash -= f; Object.assign(m, { pos: null, push: 0, spring: 0, heat: 0, halt: MK.halt }); m.raids++; emit('raid', f + lost); }
+  function market(dt) { const m = S.mk; m.push *= Math.exp(-dt / MK.fade); m.heat = Math.max(0, m.heat - dt * MK.cool); m.halt = Math.max(0, m.halt - dt); if (m.spring > 0 && (m.spring -= dt) <= 0) { m.spring = 0; m.push = Math.min(2, m.push + MK.spring); emit('spring'); } }
 
   /* ---- one building's numbers: biome, its own tree, nearby helpers. Cached until something changes ---- */
   const NODE = {}; for (const k in DATA.trees) { NODE[k] = {}; DATA.trees[k].node.forEach(n => NODE[k][n.id] = n); (DATA.trees[k].cap || []).forEach(n => NODE[k][n.id] = { ...n, cap: 1, max: 1 }); }
@@ -199,7 +209,7 @@ const SIM = (() => {
     cells(i) { let n = 0; const p = S.cur; for (const t of G(p).plots[i].tiles) { const pl = build.cellPlan(t); if (pl && S.cash >= build.cellCost(pl)) { if (build.cell(t) === true) n++; } } return n; },
     estate(i) { const p = S.cur, q = S.pl[p]; if (!q._own.has(i) || i === G(p).home || (q.est[i] || 0) >= DATA.ESTATE_MAX || !bulkOpen('estate')) return false; const c = estateCost(p, i); if (!pay(c)) return false; if (!q.est[i]) { const inside = q.b.filter(b => b.t !== undefined && cells(b).some(c => G(p).tiles[c].plot === i)); inside.forEach(b => build.remove(b.id, p)); q.est[i] = 1; } else q.est[i]++; rewire(p); emit('estate', { p, i }); return true; },
     planet(i) { if (S.pl[i].open || i && !ownsAll(i - 1) || !pay(PL[i].open)) return false; openPlanet(i); S.cur = i; calc(); emit('planet', i); return true; },
-    tool(id) { if (S.up[id] >= TOOL[id].max || !pay(toolCost(id))) return false; S.up[id]++; calc(); emit('tool', id); return true; },
+    tool(id) { if (S.up[id] >= TOOL[id].max || !pay(toolCost(id))) return false; S.up[id]++; if (id in S.eq) S.eq[id] = S.up[id]; calc(); emit('tool', id); return true; },
     deal(id) { const i = DATA.deals.findIndex(d => d.id === id), d = DATA.deals[i]; if (S.deals[id] || (i && !S.deals[DATA.deals[i - 1].id]) || !pay(d.cost)) return false; S.deals[id] = 1; calc(); emit('deal', d); return true; },
     ring() { if (!S.pl[3].open || S.comb >= DATA.comb.rings || !pay(combCost())) return false; S.comb++; calc(); emit('ring', S.comb); return true; },
     candle(id) { const c = candleCost(); if (S.wax < c) return false; S.wax -= c; S.st.candles++; addBuff(id, 90); if (DATA.candles.every(k => buff(k.id))) badge('s_mood'); emit('candle', id); return true; },
@@ -216,9 +226,12 @@ const SIM = (() => {
   function handScraped(p, combo, cells, strokes, finds) { S.st.hand++; S.st.combo = Math.max(S.st.combo, combo); if (S.st.auto > 0) S.st.purist++; S.art = Math.min(25, S.art + 1); S.artT = 90; calc(); const bonus = Math.min(1, combo / cells) * .6 + (finds || 0) * .05; S.combs.n++; S.combs.v += (S.held ? S.held.v : PL[p].v) * (1 + bonus); S.held = null; frames(1); S.wax += 3; if (strokes === 1) badge('s_stroke'); return bonus; }
   const drum = () => ({ turns: Math.max(1.2, 3.4 - .32 * S.up.drum), cap: 2 + S.up.drum * 2 });
   function spun(n) { const c = S.combs; n = Math.min(n, Math.floor(c.n)); if (n < 1) return; const v = c.v * n / c.n; c.n -= n; c.v -= v; if (c.n < 1) { c.n = 0; c.v = 0; } S.tank.n += n; S.tank.v += v; S.st.spun += n; emit('spun', n); }
-  function crank(t) { if (S.combs.n < 1) return; const d = drum(); crankAt += t / d.turns; if (crankAt >= 1) { crankAt = 0; spun(d.cap); } }
+  /* before the spinner, honey is pushed off the comb by hand. It is slower, and worth more */
+  const hasDrum = () => !!(S.up.spinner || S.rb.spin), byHand = () => !hasDrum() || S.eq.hand && !S.rb.spin;
+  function press() { const c = S.combs; if (c.n < 1) return false; c.v += c.v / c.n * DATA.PRESSED; S.st.pressed++; spun(1); return true; }
+  function crank(t) { if (S.combs.n < 1 || !hasDrum()) return; const d = drum(); crankAt += t / d.turns; if (crankAt >= 1) { crankAt = 0; spun(d.cap); } }
   const tankWorth = () => S.tank.v * M.price * demand();
-  function sell(n, hand) { const t = S.tank; n = Math.min(n, t.n); if (n < 1) return 0; const part = t.v * n / t.n, dm = hand ? demand() : Math.max(1, demand()), v = part * M.price * dm; t.n -= n; t.v -= part; if (t.n < 1) { t.n = 0; t.v = 0; } earn(v); S.st.sales++; if (!hand) got += v; if (hand && dm > 1.4) badge('s_peak'); emit('sell', { v, n, hand }); return v; }
+  function sell(n, hand) { const t = S.tank; n = Math.min(n, t.n); if (n < 1) return 0; const part = t.v * n / t.n, dm = hand ? demand() : Math.max(1, demand()), v = part * M.price * dm; t.n -= n; t.v -= part; if (t.n < 1) { t.n = 0; t.v = 0; } earn(v); S.st.sales++; if (!hand) got += v; if (hand && wave() > 1.4) badge('s_peak'); emit('sell', { v, n, hand }); return v; }
   const robotRate = (id, l = S.rb[id]) => l ? .07 * Math.pow(1.55, l - 1) * M.robot : 0;
 
   /* ---- bees and visitors ---- */
@@ -257,7 +270,7 @@ const SIM = (() => {
     if (S.rb.scrape && S.rack.n >= 1) { acc.scrape += robotRate('scrape') * dt; if (acc.scrape >= 1) { acc.scrape--; const h = S.held, p = takeFrame(); S.combs.n++; S.combs.v += S.held.v; S.held = h; frames(1); S.wax += .4; emit('auto', p); } }
     if (S.rb.spin && S.combs.n >= 1) { acc.spin += robotRate('spin') * dt; if (acc.spin >= 1) { const n = Math.floor(acc.spin); acc.spin -= n; spun(n); } }
     if (S.rb.sell && S.tank.n >= 1) { acc.sell += robotRate('sell') * dt; if (acc.sell >= 1) { const n = Math.floor(acc.sell); acc.sell -= n; sell(n, false); } }
-    R.rate += (got / dt - R.rate) * Math.min(1, dt / 15); if (R.rate < .001) R.rate = 0; S.rate = R.rate;
+    market(dt); R.rate += (got / dt - R.rate) * Math.min(1, dt / 15); if (R.rate < .001) R.rate = 0; S.rate = R.rate;
     if (S.art > 0) { S.artT -= dt; if (S.artT <= 0) { S.art--; S.artT = 8; calc(); } }
     slow += dt; if (slow > .3) { slow = 0; calc(); for (const b of DATA.badges) if (b.ok && !S.badges[b.id] && b.ok(S)) badge(b.id); const g = DATA.goals[S.goal]; if (g) { const [a, n] = g.p(S); if (a >= n) goalDone(g); } }
     if (S.up.agent && S.set.agent && (agentT += dt) > 2) { agentT = 0; const c = forSale(S.cur).map(i => [plotCost(S.cur, i), i]).sort((a, b) => a[0] - b[0])[0]; if (c && S.cash > c[0] * 10) build.plot(c[1]); }
@@ -267,12 +280,12 @@ const SIM = (() => {
   function goalDone(g) { S.goal++; const r = g.r; if (r.cash) earn(r.cash); if (r.wax) S.wax += r.wax; if (r.jelly) S.jelly += r.jelly; if (g.gift && g.gift.jelly && S.jelly < g.gift.jelly) S.jelly = g.gift.jelly; emit('goal', { g, r }); }
   function away(secs) { const real = Math.min(secs, 8 * 3600), v = (S.rate || 0) * real * (real < 90 ? 1 : M.away); earn(v); S.pl.forEach((q, p) => q.open && q._hives.forEach(h => { h.r = Math.min(stat(p, h).cap, h.r + Math.floor(hiveRate(p, h) * real)); h.m = 0; })); return { secs, cash: v }; }
   function load(o) {
-    S = Object.assign(fresh(), o && o.ver === 2 ? o : {}); for (const k of ['up', 'rb', 'st', 'set', 'order', 'deals', 'hx', 'forms']) S[k] = Object.assign(fresh()[k], S[k]); while (S.pl.length < PL.length) S.pl.push({ open: false, own: [], b: [], est: {}, terra: [] }); S.pl.forEach(q => { q.terra = q.terra || []; });
+    const old = o && o.ver === 2 && !o.eq; S = Object.assign(fresh(), o && o.ver === 2 ? o : {}); if (old) { S.eq.blade = (o.up || {}).blade || 0; if (o.st && o.st.spun > 0) S.up = Object.assign({}, S.up, { spinner: 1 }); } for (const k of ['eq', 'up', 'rb', 'mk', 'st', 'set', 'order', 'deals', 'hx', 'forms']) S[k] = Object.assign(fresh()[k], S[k]); while (S.pl.length < PL.length) S.pl.push({ open: false, own: [], b: [], est: {}, terra: [] }); S.pl.forEach(q => { q.terra = q.terra || []; });
     if (S.held) { S.rack.n++; S.rack.v += S.held.v; S.held = null; } if (!S.pl[0].open) openPlanet(0); S.pl.forEach((q, p) => { if (q.open) { q.b.forEach(b => { b.job = null; if (b.q) b.q = []; }); rewire(p); growHouse(p, 3); } }); R.gold = R.dance = R.bear = R.hear = null; R.rate = S.rate || 0; acc = { scrape: 0, spin: 0, sell: 0 }; crankAt = 0; calc(); return S;
   }
   const save = () => JSON.stringify(S, (k, v) => k[0] === '_' ? undefined : v);
   load();
-  return { get S() { return S; }, get M() { return M; }, G, R, T, on, emit, BEE, TOOL, NODE, fresh, load, save, tick, away, calc, buff, inSeason, count, plotsOwned, estates, biomesUsed, bestTree, points, placesOpen, spaceOpen, teamSize, effOf, demand, at, byId,
+  return { get S() { return S; }, get M() { return M; }, G, R, T, on, emit, BEE, TOOL, NODE, fresh, load, save, tick, away, calc, buff, inSeason, count, plotsOwned, estates, biomesUsed, bestTree, points, placesOpen, hasDrum, byHand, press, spaceOpen, teamSize, effOf, demand, marketOpen, schemeCost, bribeCost, stake, betWorth, bet, scheme, bribe, at, byId,
     stat, frameValue, hiveRate, makeRate, armSecs, room, outType, estateRate, estateCost, kindCost, nodeCost, plotCost, toolCost, candleCost, combCost, beeCost, beeLevelCost, breedCost, forSale, ownsAll, unlocked, bulkOpen, why, foot, cells, reach, covers, sizeOf, canUp, build, pull, smoke, takeFrame, handScraped, drum, crank, get crankAt() { return crankAt; },
     rackCount: () => S.rack.n, rackMax, FORM, formCost, craveCost, sciRate, labRate, fine, answer, rooms, stage, roomCost, bio, alive, green, greenest, air, terraform, dead, sell, tankWorth, robotRate, toggleTeam, breed, pairKey, childOf, badge, jelly, earn, goldCatch, danceDone, bearHit, bearEats };
 })();
