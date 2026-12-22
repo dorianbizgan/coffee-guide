@@ -121,7 +121,8 @@ input[type=checkbox]:focus-visible{outline:3px solid var(--pink)}
 textarea{width:100%;height:84px;font:14px/1.4 ui-monospace,monospace;font-size:16px;border:2px solid var(--line);border-radius:12px;padding:8px;user-select:text;-webkit-user-select:text;color:var(--ink);background:#fff}
 .bees{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 .bees button{background:#fff;border-radius:14px;padding:4px 2px 7px;font-size:13px;display:grid;justify-items:center;align-content:start;min-height:92px;position:relative;line-height:1.15}
-.bees img{width:54px;height:54px;object-fit:contain}.bees .no img{filter:brightness(0) opacity(.28)}.bees .no{background:#f0e2c8;color:var(--dim)}
+.bees img{width:62px;height:58px;object-fit:contain}.bees .no img{filter:brightness(0) opacity(.28)}.bees .no{background:#f0e2c8;color:var(--dim)}
+.bees .hire{margin-top:3px;padding:2px 7px;border-radius:9px;background:var(--honey);color:var(--ink);font-size:12px;font-weight:700;white-space:nowrap}.bees .hire.poor{background:var(--line)}
 .bees .on{background:var(--honey)}.bees .sel{outline:3px solid var(--pink)}
 .bees .lv{position:absolute;right:6px;top:5px;font-weight:800;font-size:13px}
 .lab{display:grid;grid-template-columns:1fr 24px 1fr;align-items:center;justify-items:center;font-weight:800;font-size:22px}
@@ -210,7 +211,7 @@ textarea{width:100%;height:84px;font:14px/1.4 ui-monospace,monospace;font-size:1
   .facts{gap:5px;grid-template-columns:repeat(auto-fit,minmax(80px,1fr))}.facts div{padding:5px 8px;font-size:12px;border-radius:10px}.facts b{font-size:15px}
   .tape{height:112px}.badges{grid-template-columns:repeat(auto-fill,minmax(50px,1fr));gap:4px}.bdg{grid-template-columns:58px minmax(0,1fr);top:-9px}
   .row{padding:6px 7px 6px 10px;border-radius:11px;font-size:14px}.row small,.cap small{font-size:12.5px}.row .go,.row .btn{font-size:13.5px;min-width:66px;padding:6px 9px}.row.ic{grid-template-columns:34px minmax(0,1fr) auto}.row>img,.row>svg{width:34px;height:34px}
-  .btn svg,.go svg{width:20px;height:20px}#side .go,#side .btn{font-size:14px}.bees button{min-height:76px;font-size:12px}.bees img{width:42px;height:42px}
+  .btn svg,.go svg{width:20px;height:20px}#side .go,#side .btn{font-size:14px}.bees button{min-height:76px;font-size:12px}.bees img{width:54px;height:50px}
   #combo{left:50%;top:15%;font-size:44px}
   #bench{gap:5px;padding:0 max(8px,var(--r)) max(10px,var(--b)) max(8px,var(--l));flex-wrap:nowrap;justify-content:space-between}#bench .btn,#bench .go{min-height:46px;min-width:46px;padding:5px 9px;border-radius:13px;font-size:15px;gap:5px}#bench svg{width:22px;height:22px}
   #bench .btn,#bench .go{flex:1 1 0;max-width:170px;justify-content:center;min-height:52px}#bench .lb{font-size:14px}.tabs{gap:3px;padding:3px}.tabs button{font-size:13.5px;padding:0 2px;position:relative}#bench .sell svg{width:28px;height:28px}#bench .sell b{font-size:15px}#bench .sell small{font-size:12px}.jt{font-size:13px;padding:1px 7px}#buffs .jarsb svg{width:18px;height:18px}#bench .go.sell{padding:4px 9px 4px 6px;gap:6px;flex:1.35 1 0;max-width:210px}
