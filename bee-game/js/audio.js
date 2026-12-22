@@ -1,13 +1,13 @@
-/* Humdinger: every sound is synthesised, there are no audio files. */
+/* Humdinger: the sounds are synthesised here; the music is one file, audio/waltz.mp3, written out in tools/score.py. */
 const SND = (() => {
-  let ac, out, mus, scr, scrG, scrF, whr, whrG, noise, nextBeat = 0, beat = 0;
+  let ac, out, mus, scr, scrG, scrF, whr, whrG, noise, tune = null, tries = 0;
   const PENT = [0, 2, 4, 7, 9];
   const on = () => SIM.S.set.sound && ac;
   function start() { // must be called from a tap or key press
-    if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
+    if (ac) { if (ac.state !== 'running' && !document.hidden) ac.resume(); return; }
     const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
     ac = new C(); out = ac.createGain(); out.gain.value = .5; out.connect(ac.destination);
-    mus = ac.createGain(); mus.gain.value = .16; mus.connect(out);
+    mus = ac.createGain(); mus.gain.value = 0; mus.connect(out); document.addEventListener('visibilitychange', () => { if (document.hidden) ac.suspend(); else ac.resume(); });
     noise = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate);
     const d = noise.getChannelData(0); let l = 0; for (let i = 0; i < d.length; i++) { const w = Math.random() * 2 - 1; l = (l + .12 * w) / 1.12; d[i] = l * 4 + w * .25; }
     scr = ac.createBufferSource(); scr.buffer = noise; scr.loop = true;
@@ -26,7 +26,18 @@ const SND = (() => {
     g.gain.setValueAtTime(vol, ac.currentTime); g.gain.exponentialRampToValueAtTime(.0001, ac.currentTime + len);
     s.connect(b).connect(g).connect(out); s.start(0, Math.random()); s.stop(ac.currentTime + len);
   }
-  const note = n => 261.6 * Math.pow(2, (PENT[((n % 5) + 5) % 5] + 12 * Math.floor(n / 5)) / 12);
+  /* each planet plays the waltz a shade slower or faster, so lower or higher; the notes you scrape follow, and stay in tune with it */
+  const key = () => Math.pow(2, [0, -2, -1, -3, 1, -2, -4, 0][SIM.S.cur] / 12);
+  const LOOP = [.5, 95.589333]; // seconds: where the turn starts in the file, and how long it is
+  async function fetchTune() {
+    tune = 'loading';
+    try {
+      const f = await fetch('audio/waltz.mp3'); if (!f.ok) throw 0; const raw = await f.arrayBuffer(), O = window.OfflineAudioContext || window.webkitOfflineAudioContext; let c = ac; try { c = new O(2, 1, 32000); } catch (e) { } /* a lower rate takes a third less memory */
+      const buf = await new Promise((ok, no) => { const p = c.decodeAudioData(raw, ok, no); if (p && p.catch) p.catch(no); });
+      const s = ac.createBufferSource(); s.buffer = buf; s.loop = true; s.loopStart = LOOP[0]; s.loopEnd = LOOP[0] + LOOP[1]; s.playbackRate.value = key(); s.connect(mus); s.start(0, LOOP[0]); tune = s;
+    } catch (e) { if (++tries < 4) setTimeout(() => { tune = null; }, 8000 * tries); }
+  }
+  const note = n => 261.6 * key() * Math.pow(2, (PENT[((n % 5) + 5) % 5] + 12 * Math.floor(n / 5)) / 12);
   let lastCell = 0;
   return {
     start,
@@ -46,15 +57,11 @@ const SND = (() => {
     clank() { if (on()) { tone(95, 0, .12, .18, 'square', out, 60); hiss(.06, 3200, .1, 3); } },
     meow() { if (on()) { tone(520, 0, .18, .10, 'sawtooth', out, 760); tone(760, .16, .3, .08, 'sawtooth', out, 430); } },
     bad() { if (on()) { tone(220, 0, .2, .1, 'triangle'); tone(165, .15, .3, .1, 'triangle'); } },
-    music() { // a slow kalimba that wanders, a different key in every territory
-      if (!ac || !SIM.S.set.music || !SIM.S.set.sound || document.hidden) return;
-      if (nextBeat < ac.currentTime) nextBeat = ac.currentTime + .1;
-      while (nextBeat < ac.currentTime + .4) {
-        const key = [0, 3, -2, 5, -4, 2, -5, 7][SIM.S.cur], bar = beat >> 3, r = Math.random(), t = nextBeat - ac.currentTime, up = Math.pow(2, key / 12);
-        if (beat % 8 === 0) tone(note([0, 3, 1, 4][bar % 4]) * up / 2, t, 2.4, .5, 'sine', mus);
-        if (r < .52) tone(note(3 + Math.floor(Math.random() * 6)) * up, t, 1.1, .32, 'triangle', mus);
-        nextBeat += .31; beat++;
-      }
+    music() { // called every frame: fetch the waltz once it is wanted, then fade it in and out
+      if (!ac) return; const want = SIM.S.set.music && SIM.S.set.sound; if (want && !tune) fetchTune(); if (!tune || !tune.playbackRate) return;
+      if (want !== tune.want) { tune.want = want; mus.gain.setTargetAtTime(want ? .62 : 0, ac.currentTime, want ? 1.2 : .25); }
+      const k = key(); if (k !== tune.key) { if (tune.key) tune.playbackRate.setTargetAtTime(k, ac.currentTime, 1.5); tune.key = k; }
     },
+    get tune() { return { ac, mus, out, src: tune }; },
   };
 })();

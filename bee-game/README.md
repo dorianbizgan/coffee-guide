@@ -29,9 +29,13 @@ No build step. Serve this folder and open it:
 - **Land:** each planet is a generated hex globe. Biomes trade off hive speed, honey price, machine speed and arm reach. Own every plot to unlock the next rocket.
 - **At scale:** Cookie cutter stamps whole cells, Combglomerates pave whole plots, and one button develops everything you own.
 - **Space:** no air. Greenhouses keep hives going, Ice Breakers feed terraformers, and planets turn green, then blue-skied, in four steps. Space elevators sell for more.
-- **The Honey House:** grows from a garden shed to a tower: loft, drone nest, conservatory, corner office, cat café. The workshop window looks out on your own hives.
+- **The Honey House:** grows from a garden shed to a tower: loft, drone nest, conservatory, corner office, cat café. The workshop window shows your real farm, live.
 - **The lab:** bee scientists research formulas and make the honey ever harder to put down, until the inspector calls.
 - **Also:** solar panels, four seasons, 16 bees to hire and breed, candles, acquisitions, badges and secret badges.
+
+## Music
+
+`audio/waltz.mp3` is an original slow waltz for strings, harp, flute, oboe, clarinet, horn and celesta. The notes are written out in `tools/score.py`, which renders the file; edit them there. Instruments come from the MuseScore General SoundFont (MIT, parts CC0 or public domain; S. Christian Collins, Michael Cowgill, Frank Wen, Versilian Studios). All other sounds are made in `js/audio.js` while you play.
 
 ## Full screen on iPhone
 
