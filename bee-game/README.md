@@ -16,7 +16,7 @@ No build step. Serve this folder and open it:
 - **Bases:** zoomed out, each group of buildings has a pin. Pink means it needs you, and the icon says what for. Bases round the back ride the planet's edge. Tap a pin to fly there.
 - **The Market:** one panel for everything you do with honey. How full your store is, the live price, sell all or half, buy the next store, and tricks to push the price up. Overdo those and the honey police raid you.
 - **Containers:** all processed honey goes into what you own: nine jars, then buckets, barrels, vats and tank farms. The same ones, equally full, stand on the bench and beside the house outside. What does not fit goes at half price.
-- **Upgrades:** one panel with three tabs. Tools you hold, rooms and robots for the house, and research and acquisitions for the company.
+- **Upgrades:** one panel with three tabs. Tools you hold, rooms and robots for the house, and research and acquisitions for the company. The honey spinner has nine levels, and each one looks different.
 - **Beelines:** belts from hive to house. They have a top speed, fill up, merge into each other, and give a full refund when taken up.
 - **Your frame and theirs:** the frame in front is always yours. Honey House robots work their own line behind it. A bionic arm takes over your blade when you let go.
 - **Automation:** hive → arm → Wax Evader → Spin Doctor → Sales Dock. Arms only reach nearby tiles; Beelines, long arms and drones cover distance. Every building has its own upgrade tree with a choice of final form.

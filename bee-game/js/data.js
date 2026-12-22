@@ -186,6 +186,8 @@ DATA.rooms = [
 DATA.stages = [[0, 'Garden shed'], [3, 'Cottage'], [6, 'Farmhouse'], [11, 'Manor'], [16, 'Headquarters'], [24, 'Honey Tower']]; // by rooms built
 
 /* Head-office research. max 1 = one-off. */
+/* the spinner, by level of Extraction economy: what stands in the house looks the part */
+DATA.spinners = ['Salad spinner', 'Spin class', 'Tumble dryer', 'Merry-go-honey', 'Copper whopper', 'Swirly bird', 'G-force', 'Centri-fudge', 'The golden whirl'];
 DATA.tools = [
   { id: 'blade',   icon: 'blade',  name: 'Cutting edge',   max: 5,  base: 35,   k: 13, shed: 1, desc: 'Every scraper you buy: Wax Evaders +15%.' },
   { id: 'sq',      icon: 'squeegee', name: 'Squeegee',     max: 4,  base: 25,   k: 7, shed: 1,  desc: 'Pushes more honey at once.' },

@@ -265,7 +265,7 @@ const SIM = (() => {
   function smoke(id, dt) { const h = byId(S.cur, id); if (!h) return; h.m = Math.max(0, h.m - dt * 1.6); if (h.m === 0 && !(h.c > 20)) { if (!(h.c > 1)) { S.st.smoked++; emit('calm', h); } h.c = 30; h.cp = 1; } }
   function takeFrame() { const r = S.rack; if (r.n < 1) return -1; const v = r.v / r.n; r.n--; r.v -= v; if (!r.n) r.v = 0; S.held = { p: r.p, v }; return r.p; }
   function handScraped(p, combo, cells, strokes, finds) { S.st.hand++; S.st.combo = Math.max(S.st.combo, combo); if (S.st.auto > 0) S.st.purist++; S.art = Math.min(25, S.art + 1); S.artT = 90; calc(); const bonus = Math.min(1, combo / cells) * .6 + (finds || 0) * .05; S.combs.n++; S.combs.v += (S.held ? S.held.v : PL[p].v) * (1 + bonus); S.held = null; frames(1); S.wax += 3; if (strokes === 1) badge('s_stroke'); return bonus; }
-  const drum = () => ({ turns: Math.max(1.2, 3.4 - .32 * S.up.drum), cap: 2 + S.up.drum * 2 });
+  const drum = (l = S.up.drum) => ({ turns: Math.max(1.2, 3.4 - .32 * l), cap: 2 + l * 2 });
   function spun(n, crew) { const c = S.combs; n = Math.min(n, Math.floor(c.n)); if (n < 1) return; const v = c.v * n / c.n; c.n -= n; c.v -= v; if (c.n < 1) { c.n = 0; c.v = 0; } pour(n, v, crew); S.st.spun += n; emit('spun', n); }
   /* before the spinner, honey is pushed off the comb by hand. It is slower, and worth more */
   const hasDrum = () => !!(S.up.spinner || S.rb.spin), byHand = () => !hasDrum() || S.eq.hand && !S.rb.spin;
